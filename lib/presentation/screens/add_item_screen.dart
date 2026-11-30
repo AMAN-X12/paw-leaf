@@ -1,25 +1,23 @@
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../../data/sample_data.dart';
+import '../../data/care_items_provider.dart';
 
-class AddItemScreen extends StatefulWidget {
-  /// Set when editing an existing pet or plant (/items/:id/edit).
+class AddItemScreen extends ConsumerStatefulWidget {
   final String? itemId;
-
-  /// Optional pre-filled values (from "Add to my care"):
-  /// {'type': 'Pet' | 'Plant', 'species': 'Monstera deliciosa'}
   final Map<String, String>? prefill;
 
   const AddItemScreen({super.key, this.itemId, this.prefill});
 
   @override
-  State<AddItemScreen> createState() => _AddItemScreenState();
+  ConsumerState<AddItemScreen> createState() => _AddItemScreenState();
 }
 
-class _AddItemScreenState extends State<AddItemScreen> {
+class _AddItemScreenState extends ConsumerState<AddItemScreen> {
   final _formKey = GlobalKey<FormState>();
 
   final _nameController = TextEditingController();
@@ -37,17 +35,22 @@ class _AddItemScreenState extends State<AddItemScreen> {
   void initState() {
     super.initState();
 
-    final existing = findItem(widget.itemId);
-    if (existing != null) {
-      _nameController.text = existing.name;
-      _speciesController.text = existing.speciesName.split(' - ').last;
-      selectedType = existing.type == IconType.pet ? 'Pet' : 'Plant';
+    if (widget.itemId != null) {
+      final items = ref.read(careItemsProvider);
+
+      for (final item in items) {
+        if (item.id == widget.itemId) {
+          _nameController.text = item.name;
+          _speciesController.text = item.speciesName.split(' - ').last;
+          selectedType = item.type == IconType.pet ? 'Pet' : 'Plant';
+          _notesController.text = item.description;
+        }
+      }
     }
 
-    final prefill = widget.prefill;
-    if (prefill != null) {
-      selectedType = prefill['type'] ?? selectedType;
-      _speciesController.text = prefill['species'] ?? '';
+    if (widget.prefill != null) {
+      selectedType = widget.prefill!['type'] ?? selectedType;
+      _speciesController.text = widget.prefill!['species'] ?? '';
     }
   }
 
@@ -69,22 +72,59 @@ class _AddItemScreenState extends State<AddItemScreen> {
     );
 
     if (date != null) {
-      setState(() => selectedDate = date);
+      setState(() {
+        selectedDate = date;
+      });
     }
   }
 
   void _saveItem() {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${_nameController.text} saved successfully!')),
+    final items = ref.read(careItemsProvider);
+    CareItem? oldItem;
+
+    if (_isEditing) {
+      for (final item in items) {
+        if (item.id == widget.itemId) {
+          oldItem = item;
+        }
+      }
+    }
+
+    final type = selectedType == 'Pet' ? IconType.pet : IconType.plant;
+
+    final species = _speciesController.text.trim();
+
+    final newItem = CareItem(
+      id: oldItem?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
+      name: _nameController.text.trim(),
+      description: _notesController.text.trim().isEmpty
+          ? 'Added to care'
+          : _notesController.text.trim(),
+      type: type,
+      speciesName: '$selectedType - $species',
+      speciesId: oldItem?.speciesId ??
+          species.toLowerCase().replaceAll(' ', '-'),
+      since: oldItem?.since ??
+          (selectedDate == null
+              ? 'Recently added'
+              : 'Added on ${selectedDate!.day}/${selectedDate!.month}/${selectedDate!.year}'),
     );
 
     if (_isEditing) {
-      context.pop();
+      ref.read(careItemsProvider.notifier).update(newItem);
     } else {
-      context.go('/home');
+      ref.read(careItemsProvider.notifier).add(newItem);
     }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Saved')),
+    );
+
+    context.pop();
   }
 
   @override
@@ -109,12 +149,12 @@ class _AddItemScreenState extends State<AddItemScreen> {
               ],
               selected: {selectedType},
               onSelectionChanged: (value) {
-                setState(() => selectedType = value.first);
+                setState(() {
+                  selectedType = value.first;
+                });
               },
             ),
-
             const SizedBox(height: 24),
-
             Container(
               height: 130,
               decoration: BoxDecoration(
@@ -135,23 +175,21 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 ],
               ),
             ),
-
             const SizedBox(height: 20),
-
             _buildLabel('Name'),
             TextFormField(
               controller: _nameController,
               decoration: const InputDecoration(
                 hintText: 'e.g. Monty / Monstera',
               ),
-              validator: (value) =>
-                  value == null || value.trim().isEmpty
-                      ? 'Please enter a name'
-                      : null,
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Please enter a name';
+                }
+                return null;
+              },
             ),
-
             const SizedBox(height: 16),
-
             _buildLabel(selectedType == 'Pet' ? 'Species or breed' : 'Species'),
             TextFormField(
               controller: _speciesController,
@@ -159,21 +197,18 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 hintText: 'Search species...',
                 suffixIcon: IconButton(
                   icon: const Icon(Icons.search),
-                  tooltip: 'Search in Discover',
                   onPressed: () => context.go('/discover'),
                 ),
               ),
-              validator: (value) =>
-                  value == null || value.trim().isEmpty
-                      ? 'Please enter a species'
-                      : null,
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Please enter a species';
+                }
+                return null;
+              },
             ),
-
             const SizedBox(height: 16),
-
-            _buildLabel(
-              selectedType == 'Pet' ? 'Birthday' : 'Acquired date',
-            ),
+            _buildLabel(selectedType == 'Pet' ? 'Birthday' : 'Acquired date'),
             OutlinedButton.icon(
               onPressed: _pickDate,
               icon: const Icon(Icons.calendar_today),
@@ -183,9 +218,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                     : '${selectedDate!.day}/${selectedDate!.month}/${selectedDate!.year}',
               ),
             ),
-
             const SizedBox(height: 16),
-
             _buildLabel('Room / home'),
             TextFormField(
               controller: _roomController,
@@ -193,9 +226,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 hintText: 'e.g. Living room',
               ),
             ),
-
             const SizedBox(height: 16),
-
             _buildLabel('Notes (care notes only)'),
             TextFormField(
               controller: _notesController,
@@ -204,21 +235,19 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 hintText: 'Add some notes...',
               ),
             ),
-
             const SizedBox(height: 12),
-
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               value: suggestReminders,
               title: const Text('Suggest reminders from species'),
               controlAffinity: ListTileControlAffinity.leading,
               onChanged: (value) {
-                setState(() => suggestReminders = value ?? false);
+                setState(() {
+                  suggestReminders = value ?? false;
+                });
               },
             ),
-
             const SizedBox(height: 20),
-
             SizedBox(
               height: 52,
               child: ElevatedButton(

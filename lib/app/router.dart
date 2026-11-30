@@ -33,7 +33,7 @@ final appRouter = GoRouter(
           path: '/home',
           builder: (context, state) => const HomeScreen(),
         ),
-        // 5. Reminders
+        // 5. Reminders 
         GoRoute(
           path: '/reminders',
           builder: (context, state) => const RemindersScreen(),
