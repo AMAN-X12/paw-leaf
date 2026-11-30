@@ -1,28 +1,28 @@
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../../data/sample_data.dart';
+import '../../data/care_items_provider.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/section_title.dart';
 
-/// The four states required for the home screen (wireframe page 3).
 enum HomeViewState { loading, empty, error, data }
 
-class HomeScreen extends StatefulWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen> {
   String selectedFilter = 'All';
 
-  // UI-only: lets us demo all four states. Firebase decides this later.
   HomeViewState viewState = HomeViewState.data;
 
-  // Titles of tasks ticked as done.
   late final Set<String> _doneTasks = {
     for (final t in sampleTasks)
       if (t.isDone) t.title,
@@ -30,6 +30,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final items = ref.watch(careItemsProvider);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Care'),
@@ -39,9 +41,10 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: const Icon(Icons.search),
           ),
           PopupMenuButton<HomeViewState>(
-            tooltip: 'Preview state',
             icon: const Icon(Icons.more_vert),
-            onSelected: (value) => setState(() => viewState = value),
+            onSelected: (value) {
+              setState(() => viewState = value);
+            },
             itemBuilder: (context) => const [
               PopupMenuItem(
                 value: HomeViewState.loading,
@@ -63,7 +66,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      body: _buildBody(),
+      body: _buildBody(items),
       floatingActionButton: viewState == HomeViewState.data
           ? FloatingActionButton(
               backgroundColor: AppColors.primary,
@@ -75,69 +78,25 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildBody() {
+  Widget _buildBody(List<CareItem> items) {
     switch (viewState) {
       case HomeViewState.loading:
-        return _buildLoading();
+        return const Center(child: CircularProgressIndicator());
+
       case HomeViewState.empty:
         return _buildEmpty();
+
       case HomeViewState.error:
         return _buildError();
+
       case HomeViewState.data:
-        return _buildData();
+        if (items.isEmpty) {
+          return _buildEmpty();
+        }
+        return _buildData(items);
     }
   }
 
-  // ---------- 1. Loading ----------
-  Widget _buildLoading() {
-    return Column(
-      children: [
-        const LinearProgressIndicator(minHeight: 2),
-        Expanded(
-          child: IgnorePointer(
-            child: ListView(
-              padding: const EdgeInsets.all(12),
-              children: [
-                _skeleton(height: 36, width: 200),
-                const SizedBox(height: 20),
-                _skeleton(height: 18, width: 120),
-                const SizedBox(height: 10),
-                _skeleton(height: 48),
-                const SizedBox(height: 8),
-                _skeleton(height: 48),
-                const SizedBox(height: 20),
-                _skeleton(height: 18, width: 160),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(child: _skeleton(height: 150)),
-                    const SizedBox(width: 10),
-                    Expanded(child: _skeleton(height: 150)),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _skeleton({required double height, double? width}) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Container(
-        height: height,
-        width: width ?? double.infinity,
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(10),
-        ),
-      ),
-    );
-  }
-
-  // ---------- 2. Empty ----------
   Widget _buildEmpty() {
     return Center(
       child: Padding(
@@ -145,7 +104,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.pets, size: 56, color: AppColors.secondaryText),
+            const Icon(Icons.pets, size: 56),
             const SizedBox(height: 16),
             const Text(
               'Nothing here yet',
@@ -155,7 +114,6 @@ class _HomeScreenState extends State<HomeScreen> {
             const Text(
               'Add your first pet or plant\nto start your care diary.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.secondaryText),
             ),
             const SizedBox(height: 24),
             PrimaryButton(
@@ -165,10 +123,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 8),
             TextButton(
               onPressed: () => context.go('/discover'),
-              child: const Text(
-                'or find species in Discover',
-                style: TextStyle(color: AppColors.primary),
-              ),
+              child: const Text('or find species in Discover'),
             ),
           ],
         ),
@@ -176,47 +131,28 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ---------- 3. Error ----------
   Widget _buildError() {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.error_outline, size: 56, color: AppColors.error),
-            const SizedBox(height: 16),
-            const Text(
-              "Couldn't load your care list",
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Check your connection\nand try again.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.secondaryText),
-            ),
-            const SizedBox(height: 24),
-            OutlinedButton.icon(
-              onPressed: () {
-                // Retry: real reload comes with Firestore.
-                setState(() => viewState = HomeViewState.loading);
-                Future.delayed(const Duration(seconds: 1), () {
-                  if (mounted) setState(() => viewState = HomeViewState.data);
-                });
-              },
-              icon: const Icon(Icons.refresh),
-              label: const Text('Retry'),
-            ),
-          ],
-        ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.error_outline, size: 56),
+          const SizedBox(height: 16),
+          const Text("Couldn't load your care list"),
+          const SizedBox(height: 16),
+          OutlinedButton(
+            onPressed: () {
+              setState(() => viewState = HomeViewState.data);
+            },
+            child: const Text('Retry'),
+          ),
+        ],
       ),
     );
   }
 
-  // ---------- 4. With data ----------
-  Widget _buildData() {
-    final filteredItems = sampleItems.where((item) {
+  Widget _buildData(List<CareItem> items) {
+    final filteredItems = items.where((item) {
       if (selectedFilter == 'Pets') {
         return item.type == IconType.pet;
       }
@@ -228,12 +164,12 @@ class _HomeScreenState extends State<HomeScreen> {
       return true;
     }).toList();
 
-    final dueCount = sampleTasks.where((t) => !_doneTasks.contains(t.title)).length;
+    final dueCount =
+        sampleTasks.where((t) => !_doneTasks.contains(t.title)).length;
 
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        // Filters
         Row(
           children: ['All', 'Pets', 'Plants'].map((filter) {
             final selected = selectedFilter == filter;
@@ -254,9 +190,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 labelStyle: TextStyle(
                   color: selected ? Colors.white : AppColors.primary,
                 ),
-                side: const BorderSide(
-                  color: AppColors.border,
-                ),
+                side: const BorderSide(color: AppColors.border),
               ),
             );
           }).toList(),
@@ -264,7 +198,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
         const SizedBox(height: 20),
 
-        // Due today
         InkWell(
           onTap: () => context.go('/reminders'),
           child: SectionTitle(
@@ -282,7 +215,6 @@ class _HomeScreenState extends State<HomeScreen> {
             child: CheckboxListTile(
               value: done,
               onChanged: (value) {
-                // Logging to Firestore comes later.
                 setState(() {
                   if (value == true) {
                     _doneTasks.add(task.title);
@@ -300,7 +232,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               secondary: Text(
-                done ? '${task.time}  done' : task.time,
+                done ? '${task.time} done' : task.time,
                 style: const TextStyle(fontSize: 11),
               ),
               controlAffinity: ListTileControlAffinity.leading,
@@ -312,7 +244,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
         const SizedBox(height: 20),
 
-        // Pets and plants
         SectionTitle(
           title: 'My pets & plants (${filteredItems.length})',
         ),
@@ -353,15 +284,15 @@ class _HomeScreenState extends State<HomeScreen> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Icon(
-                          item.type == IconType.pet ? Icons.pets : Icons.eco,
+                          item.type == IconType.pet
+                              ? Icons.pets
+                              : Icons.eco,
                           size: 45,
                           color: AppColors.secondaryText,
                         ),
                       ),
                     ),
-
                     const SizedBox(height: 8),
-
                     Text(
                       item.name,
                       style: const TextStyle(
@@ -369,9 +300,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         fontSize: 14,
                       ),
                     ),
-
                     const SizedBox(height: 3),
-
                     Text(
                       item.description,
                       style: TextStyle(

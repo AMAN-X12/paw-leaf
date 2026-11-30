@@ -1,11 +1,16 @@
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/theme.dart';
 import 'app/router.dart';
 
 void main() {
-  runApp(const PawLeafApp());
+  runApp(
+    const ProviderScope(
+      child: PawLeafApp(),
+    ),
+  );
 }
 
 class PawLeafApp extends StatelessWidget {
