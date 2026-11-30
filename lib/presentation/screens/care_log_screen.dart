@@ -1,0 +1,249 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../app/theme.dart';
+import '../../data/sample_data.dart';
+import '../widgets/section_title.dart';
+
+class CareLogScreen extends StatefulWidget {
+  final String itemId;
+
+  const CareLogScreen({super.key, required this.itemId});
+
+  @override
+  State<CareLogScreen> createState() => _CareLogScreenState();
+}
+
+class _CareLogScreenState extends State<CareLogScreen> {
+  String selectedFilter = 'All';
+
+  // Local list. Entries are saved to Firestore later.
+  late final List<CareEntry> _entries = List.of(sampleCareEntries);
+
+  void _addEntry(String title, String category, {bool isNote = false}) {
+    final now = TimeOfDay.now();
+    final time =
+        '${now.hour}:${now.minute.toString().padLeft(2, '0')}';
+
+    setState(() {
+      _entries.insert(
+        0,
+        CareEntry(
+          title: title,
+          time: time,
+          day: 'Today',
+          category: category,
+          isNote: isNote,
+        ),
+      );
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$title logged')),
+    );
+  }
+
+  Future<void> _addNote() async {
+    final controller = TextEditingController();
+
+    final text = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Add a note'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            hintText: 'e.g. Walk, 30 min',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(controller.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+
+    controller.dispose();
+
+    if (text != null && text.isNotEmpty) {
+      _addEntry(text, 'Other', isNote: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final item = findItem(widget.itemId) ?? sampleItems.first;
+
+    final filtered = _entries.where((e) {
+      if (selectedFilter == 'All') return true;
+      return e.category == selectedFilter;
+    }).toList();
+
+    final days = <String>[];
+    for (final e in filtered) {
+      if (!days.contains(e.day)) days.add(e.day);
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.pop(),
+        ),
+        title: Text('Care log - ${item.name}'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          const SectionTitle(title: 'Log care now'),
+          const SizedBox(height: 10),
+
+          // One-tap logging
+          Row(
+            children: [
+              Expanded(
+                child: _quickButton(
+                  Icons.water_drop_outlined,
+                  'Water',
+                  () => _addEntry('Water refill', 'Water'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _quickButton(
+                  Icons.restaurant,
+                  'Feed',
+                  () => _addEntry('Fed', 'Feed'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _quickButton(
+                  Icons.content_cut,
+                  'Groom',
+                  () => _addEntry('Groomed', 'Other', isNote: true),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _quickButton(
+                  Icons.edit_note,
+                  'Note',
+                  _addNote,
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 20),
+
+          // Filters
+          Row(
+            children: ['All', 'Water', 'Feed', 'Other'].map((filter) {
+              final selected = selectedFilter == filter;
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(filter),
+                  selected: selected,
+                  showCheckmark: false,
+                  selectedColor: AppColors.primary,
+                  backgroundColor: Colors.white,
+                  labelStyle: TextStyle(
+                    color: selected ? Colors.white : AppColors.primary,
+                  ),
+                  side: const BorderSide(color: AppColors.border),
+                  onSelected: (_) =>
+                      setState(() => selectedFilter = filter),
+                ),
+              );
+            }).toList(),
+          ),
+
+          const SizedBox(height: 16),
+
+          if (filtered.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 60),
+              child: Center(
+                child: Text(
+                  'No entries yet',
+                  style: TextStyle(color: AppColors.secondaryText),
+                ),
+              ),
+            )
+          else
+            for (final day in days) ...[
+              SectionTitle(title: day),
+              const SizedBox(height: 6),
+              ...filtered.where((e) => e.day == day).map(_entryTile),
+              const SizedBox(height: 12),
+            ],
+
+          if (filtered.isNotEmpty)
+            Center(
+              child: TextButton(
+                onPressed: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('No older entries')),
+                  );
+                },
+                child: const Text(
+                  'Load more',
+                  style: TextStyle(color: AppColors.primary),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _quickButton(IconData icon, String label, VoidCallback onTap) {
+    return OutlinedButton(
+      onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, size: 22),
+          const SizedBox(height: 5),
+          Text(label, style: const TextStyle(fontSize: 12)),
+        ],
+      ),
+    );
+  }
+
+  Widget _entryTile(CareEntry e) {
+    return Card(
+      child: ListTile(
+        dense: true,
+        title: Text(
+          e.title,
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        subtitle: Text(
+          e.isNote ? 'note' : 'by you',
+          style: const TextStyle(color: AppColors.secondaryText),
+        ),
+        trailing: Text(
+          e.time,
+          style: const TextStyle(color: AppColors.secondaryText),
+        ),
+      ),
+    );
+  }
+}
