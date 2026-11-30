@@ -1,36 +1,110 @@
-
 import 'package:go_router/go_router.dart';
 
 import '../presentation/screens/login_screen.dart';
 import '../presentation/screens/home_screen.dart';
 import '../presentation/screens/add_item_screen.dart';
 import '../presentation/screens/item_detail_screen.dart';
+import '../presentation/screens/reminders_screen.dart';
+import '../presentation/screens/add_reminder_screen.dart';
+import '../presentation/screens/care_log_screen.dart';
+import '../presentation/screens/photo_timeline_screen.dart';
+import '../presentation/screens/discover_screen.dart';
+import '../presentation/screens/species_care_screen.dart';
+import '../presentation/screens/settings_screen.dart';
+import '../presentation/widgets/app_shell.dart';
 
 final appRouter = GoRouter(
   initialLocation: '/login',
   routes: [
+    // 1. Login / Sign Up
     GoRoute(
       path: '/login',
       builder: (context, state) => const LoginScreen(),
     ),
 
+    // Tab screens: share the bottom navigation bar.
+    ShellRoute(
+      builder: (context, state, child) {
+        return AppShell(location: state.uri.path, child: child);
+      },
+      routes: [
+        // 2. My Care (Home)
+        GoRoute(
+          path: '/home',
+          builder: (context, state) => const HomeScreen(),
+        ),
+        // 5. Reminders
+        GoRoute(
+          path: '/reminders',
+          builder: (context, state) => const RemindersScreen(),
+        ),
+        // 9. Discover
+        GoRoute(
+          path: '/discover',
+          builder: (context, state) => const DiscoverScreen(),
+        ),
+        // 11. Settings
+        GoRoute(
+          path: '/settings',
+          builder: (context, state) => const SettingsScreen(),
+        ),
+      ],
+    ),
+
+    // 3. Add / Edit pet or plant
+    // (optional `extra` map pre-fills the form: {'type': 'Plant', 'species': '...'})
     GoRoute(
-      path: '/home',
-      builder: (context, state) => const HomeScreen(),
+      path: '/items/new',
+      builder: (context, state) {
+        final extra = state.extra;
+        return AddItemScreen(
+          prefill: extra is Map<String, String> ? extra : null,
+        );
+      },
     ),
     GoRoute(
-  path: '/items/new',
-  builder: (context, state) => const AddItemScreen(),
-),
+      path: '/items/:id',
+      builder: (context, state) =>
+          ItemDetailScreen(itemId: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/items/:id/edit',
+      builder: (context, state) =>
+          AddItemScreen(itemId: state.pathParameters['id']),
+    ),
 
-GoRoute(
-  path: '/items/:id',
-  builder: (context, state) => const ItemDetailScreen(),
-),
+    // 7. Care Log
+    GoRoute(
+      path: '/items/:id/log',
+      builder: (context, state) =>
+          CareLogScreen(itemId: state.pathParameters['id']!),
+    ),
 
-GoRoute(
-  path: '/items/:id/edit',
-  builder: (context, state) => const AddItemScreen(),
-),
+    // 8. Photo Timeline
+    GoRoute(
+      path: '/items/:id/photos',
+      builder: (context, state) =>
+          PhotoTimelineScreen(itemId: state.pathParameters['id']!),
+    ),
+
+    // 6. Add / Edit Reminder ('new' must come before ':id')
+    GoRoute(
+      path: '/reminders/new',
+      builder: (context, state) => AddReminderScreen(
+        itemId: state.uri.queryParameters['itemId'],
+      ),
+    ),
+    GoRoute(
+      path: '/reminders/:id',
+      builder: (context, state) =>
+          AddReminderScreen(reminderId: state.pathParameters['id']),
+    ),
+
+    // 10. Species Care Tips
+    GoRoute(
+      path: '/discover/:speciesId',
+      builder: (context, state) =>
+          SpeciesCareScreen(speciesId: state.pathParameters['speciesId']!),
+    ),
   ],
 );

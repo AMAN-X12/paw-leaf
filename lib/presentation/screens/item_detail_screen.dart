@@ -3,27 +3,35 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../../data/sample_data.dart';
 
 class ItemDetailScreen extends StatelessWidget {
-  const ItemDetailScreen({super.key});
+  final String itemId;
+
+  const ItemDetailScreen({super.key, required this.itemId});
 
   @override
   Widget build(BuildContext context) {
+    final item = findItem(itemId) ?? sampleItems.first;
+    final isPet = item.type == IconType.pet;
+    final species = findSpecies(item.speciesId);
+    final speciesLabel = species?.name ?? item.speciesName;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Monty'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.pop(),
+        ),
+        title: Text(item.name),
         actions: [
           IconButton(
             icon: const Icon(Icons.edit_outlined),
-            onPressed: () => context.push('/items/1/edit'),
+            onPressed: () => context.push('/items/${item.id}/edit'),
           ),
           IconButton(
-            icon: const Icon(Icons.more_vert),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('More options coming soon')),
-              );
-            },
+            icon: const Icon(Icons.delete_outline, color: AppColors.error),
+            onPressed: () => _confirmDelete(context, item.name),
           ),
         ],
       ),
@@ -39,30 +47,34 @@ class ItemDetailScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: AppColors.border),
             ),
-            child: const Center(
-              child: Icon(Icons.pets, size: 65, color: Colors.grey),
+            child: Center(
+              child: Icon(
+                isPet ? Icons.pets : Icons.eco,
+                size: 65,
+                color: Colors.grey,
+              ),
             ),
           ),
 
           const SizedBox(height: 12),
 
-          const Text(
-            'Monty',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+          Text(
+            item.name,
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
           ),
 
           const SizedBox(height: 5),
 
-          const Text(
-            'Dog - Labrador',
-            style: TextStyle(color: Colors.grey),
+          Text(
+            item.speciesName,
+            style: const TextStyle(color: Colors.grey),
           ),
 
           const SizedBox(height: 5),
 
-          const Text(
-            '3 years | With you since Mar 2023',
-            style: TextStyle(color: Colors.grey),
+          Text(
+            item.since,
+            style: const TextStyle(color: Colors.grey),
           ),
 
           const SizedBox(height: 20),
@@ -75,7 +87,7 @@ class ItemDetailScreen extends StatelessWidget {
                   context,
                   Icons.check_circle_outline,
                   'Log care',
-                  () => context.push('/items/1/log'),
+                  () => context.push('/items/${item.id}/log'),
                 ),
               ),
               const SizedBox(width: 8),
@@ -84,7 +96,7 @@ class ItemDetailScreen extends StatelessWidget {
                   context,
                   Icons.notifications_none,
                   'Reminder',
-                  () => context.push('/reminders/new'),
+                  () => context.push('/reminders/new?itemId=${item.id}'),
                 ),
               ),
               const SizedBox(width: 8),
@@ -93,7 +105,7 @@ class ItemDetailScreen extends StatelessWidget {
                   context,
                   Icons.camera_alt_outlined,
                   'Photo',
-                  () => context.push('/items/1/photos'),
+                  () => context.push('/items/${item.id}/photos'),
                 ),
               ),
             ],
@@ -108,7 +120,7 @@ class ItemDetailScreen extends StatelessWidget {
 
           const SizedBox(height: 10),
 
-          _reminderCard(Icons.restaurant, 'Feed - Monty', 'Daily 8:00'),
+          _reminderCard(Icons.restaurant, 'Feed - ${item.name}', 'Daily 8:00'),
           _reminderCard(Icons.medical_services_outlined, 'Vet visit', '12 Dec'),
 
           const SizedBox(height: 20),
@@ -121,7 +133,7 @@ class ItemDetailScreen extends StatelessWidget {
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
               TextButton(
-                onPressed: () => context.push('/items/1/log'),
+                onPressed: () => context.push('/items/${item.id}/log'),
                 child: const Text('Care log >'),
               ),
             ],
@@ -140,7 +152,7 @@ class ItemDetailScreen extends StatelessWidget {
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
               TextButton(
-                onPressed: () => context.push('/items/1/photos'),
+                onPressed: () => context.push('/items/${item.id}/photos'),
                 child: const Text('Timeline >'),
               ),
             ],
@@ -169,14 +181,42 @@ class ItemDetailScreen extends StatelessWidget {
           Card(
             child: ListTile(
               leading: const Icon(Icons.eco_outlined),
-              title: const Text('Care tips for Labrador'),
-              subtitle: const Text('General information, not vet advice'),
+              title: Text('Care tips for $speciesLabel'),
+              subtitle: Text(
+                isPet
+                    ? 'General info, not vet advice'
+                    : 'General care information',
+              ),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Care tips coming soon')),
-                );
-              },
+              onTap: () => context.push('/discover/${item.speciesId}'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDelete(BuildContext context, String name) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Delete $name?'),
+        content: const Text(
+          'This removes the profile with its reminders, care log and photos.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              context.go('/home');
+            },
+            child: const Text(
+              'Delete',
+              style: TextStyle(color: AppColors.error),
             ),
           ),
         ],

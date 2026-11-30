@@ -3,9 +3,17 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../../data/sample_data.dart';
 
 class AddItemScreen extends StatefulWidget {
-  const AddItemScreen({super.key});
+  /// Set when editing an existing pet or plant (/items/:id/edit).
+  final String? itemId;
+
+  /// Optional pre-filled values (from "Add to my care"):
+  /// {'type': 'Pet' | 'Plant', 'species': 'Monstera deliciosa'}
+  final Map<String, String>? prefill;
+
+  const AddItemScreen({super.key, this.itemId, this.prefill});
 
   @override
   State<AddItemScreen> createState() => _AddItemScreenState();
@@ -22,6 +30,26 @@ class _AddItemScreenState extends State<AddItemScreen> {
   String selectedType = 'Pet';
   DateTime? selectedDate;
   bool suggestReminders = true;
+
+  bool get _isEditing => widget.itemId != null;
+
+  @override
+  void initState() {
+    super.initState();
+
+    final existing = findItem(widget.itemId);
+    if (existing != null) {
+      _nameController.text = existing.name;
+      _speciesController.text = existing.speciesName.split(' - ').last;
+      selectedType = existing.type == IconType.pet ? 'Pet' : 'Plant';
+    }
+
+    final prefill = widget.prefill;
+    if (prefill != null) {
+      selectedType = prefill['type'] ?? selectedType;
+      _speciesController.text = prefill['species'] ?? '';
+    }
+  }
 
   @override
   void dispose() {
@@ -52,14 +80,18 @@ class _AddItemScreenState extends State<AddItemScreen> {
       SnackBar(content: Text('${_nameController.text} saved successfully!')),
     );
 
-    context.go('/home');
+    if (_isEditing) {
+      context.pop();
+    } else {
+      context.go('/home');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Add pet or plant'),
+        title: Text(_isEditing ? 'Edit pet or plant' : 'Add pet or plant'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
@@ -123,9 +155,13 @@ class _AddItemScreenState extends State<AddItemScreen> {
             _buildLabel(selectedType == 'Pet' ? 'Species or breed' : 'Species'),
             TextFormField(
               controller: _speciesController,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 hintText: 'Search species...',
-                suffixIcon: Icon(Icons.search),
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.search),
+                  tooltip: 'Search in Discover',
+                  onPressed: () => context.go('/discover'),
+                ),
               ),
               validator: (value) =>
                   value == null || value.trim().isEmpty
