@@ -41,15 +41,35 @@ class ItemDetailScreen extends ConsumerWidget {
     );
 
     if (answer == true && context.mounted) {
-      context.go('/home');
-      ref.read(careItemsProvider.notifier).remove(currentItem.id);
+      try {
+        await ref.read(careItemsRepositoryProvider).remove(currentItem.id);
+        if (context.mounted) context.go('/home');
+      } catch (error) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Could not delete item: $error')),
+          );
+        }
+      }
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final items = ref.watch(careItemsProvider);
+    final itemsAsync = ref.watch(careItemsProvider);
+    return itemsAsync.when(
+      loading: () => const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      ),
+      error: (error, stack) => Scaffold(
+        appBar: AppBar(title: const Text('Item Details')),
+        body: Center(child: Text('Could not load item: $error')),
+      ),
+      data: (items) => _buildForItems(context, ref, items),
+    );
+  }
 
+  Widget _buildForItems(BuildContext context, WidgetRef ref, List<CareItem> items) {
     CareItem? item;
 
     for (final i in items) {

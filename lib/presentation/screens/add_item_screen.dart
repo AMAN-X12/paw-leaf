@@ -36,7 +36,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     super.initState();
 
     if (widget.itemId != null) {
-      final items = ref.read(careItemsProvider);
+      final items = ref.read(careItemsProvider).value ?? sampleItems;
 
       for (final item in items) {
         if (item.id == widget.itemId) {
@@ -78,12 +78,12 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     }
   }
 
-  void _saveItem() {
+  Future<void> _saveItem() async {
     if (!_formKey.currentState!.validate()) {
       return;
     }
 
-    final items = ref.read(careItemsProvider);
+    final items = ref.read(careItemsProvider).value ?? sampleItems;
     CareItem? oldItem;
 
     if (_isEditing) {
@@ -114,17 +114,24 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
               : 'Added on ${selectedDate!.day}/${selectedDate!.month}/${selectedDate!.year}'),
     );
 
-    if (_isEditing) {
-      ref.read(careItemsProvider.notifier).update(newItem);
-    } else {
-      ref.read(careItemsProvider.notifier).add(newItem);
+    try {
+      final repository = ref.read(careItemsRepositoryProvider);
+      if (_isEditing) {
+        await repository.update(newItem);
+      } else {
+        await repository.add(newItem);
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Saved')),
+      );
+      context.pop();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save: $error')),
+      );
     }
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Saved')),
-    );
-
-    context.pop();
   }
 
   @override
