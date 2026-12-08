@@ -24,7 +24,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final items = ref.watch(careItemsProvider);
+    final itemsAsync = ref.watch(careItemsProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -47,7 +47,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ],
       ),
-      body: _buildBody(items),
+      body: itemsAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, stack) => Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text("Couldn't load your care list: $error"),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: () => ref.invalidate(careItemsProvider),
+              child: const Text('Retry'),
+            ),
+          ]),
+        ),
+        data: _buildBody,
+      ),
       floatingActionButton: viewState == HomeViewState.data
           ? FloatingActionButton(
               backgroundColor: AppColors.primary,
