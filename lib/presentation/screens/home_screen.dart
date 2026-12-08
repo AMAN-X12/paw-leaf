@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -20,13 +19,8 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   String selectedFilter = 'All';
-
+  String searchText = '';
   HomeViewState viewState = HomeViewState.data;
-
-  late final Set<String> _doneTasks = {
-    for (final t in sampleTasks)
-      if (t.isDone) t.title,
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -39,29 +33,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           IconButton(
             onPressed: () => context.go('/discover'),
             icon: const Icon(Icons.search),
+            tooltip: 'Discover',
           ),
           PopupMenuButton<HomeViewState>(
             icon: const Icon(Icons.more_vert),
-            onSelected: (value) {
-              setState(() => viewState = value);
-            },
+            onSelected: (value) => setState(() => viewState = value),
             itemBuilder: (context) => const [
-              PopupMenuItem(
-                value: HomeViewState.loading,
-                child: Text('Preview: Loading'),
-              ),
-              PopupMenuItem(
-                value: HomeViewState.empty,
-                child: Text('Preview: Empty'),
-              ),
-              PopupMenuItem(
-                value: HomeViewState.error,
-                child: Text('Preview: Error'),
-              ),
-              PopupMenuItem(
-                value: HomeViewState.data,
-                child: Text('Preview: With data'),
-              ),
+              PopupMenuItem(value: HomeViewState.loading, child: Text('Preview: Loading')),
+              PopupMenuItem(value: HomeViewState.empty, child: Text('Preview: Empty')),
+              PopupMenuItem(value: HomeViewState.error, child: Text('Preview: Error')),
+              PopupMenuItem(value: HomeViewState.data, child: Text('Preview: With data')),
             ],
           ),
         ],
@@ -79,248 +60,219 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Widget _buildBody(List<CareItem> items) {
-    switch (viewState) {
-      case HomeViewState.loading:
-        return const Center(child: CircularProgressIndicator());
-
-      case HomeViewState.empty:
-        return _buildEmpty();
-
-      case HomeViewState.error:
-        return _buildError();
-
-      case HomeViewState.data:
-        if (items.isEmpty) {
-          return _buildEmpty();
-        }
-        return _buildData(items);
+    if (viewState == HomeViewState.loading) {
+      return const Center(child: CircularProgressIndicator());
     }
+    if (viewState == HomeViewState.empty || (viewState == HomeViewState.data && items.isEmpty)) {
+      return _buildEmpty();
+    }
+    if (viewState == HomeViewState.error) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error_outline, size: 56),
+            const SizedBox(height: 16),
+            const Text("Couldn't load your care list"),
+            const SizedBox(height: 16),
+            OutlinedButton(
+              onPressed: () => setState(() => viewState = HomeViewState.data),
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
+      );
+    }
+    return _buildData(items);
   }
 
   Widget _buildEmpty() {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
+        padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(Icons.pets, size: 56),
             const SizedBox(height: 16),
-            const Text(
-              'Nothing here yet',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
+            const Text('Nothing here yet', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 6),
-            const Text(
-              'Add your first pet or plant\nto start your care diary.',
-              textAlign: TextAlign.center,
-            ),
+            const Text('Add your first pet or plant to start your care diary.', textAlign: TextAlign.center),
             const SizedBox(height: 24),
-            PrimaryButton(
-              label: '+ Add pet or plant',
-              onPressed: () => context.push('/items/new'),
-            ),
+            PrimaryButton(label: '+ Add pet or plant', onPressed: () => context.push('/items/new')),
             const SizedBox(height: 8),
-            TextButton(
-              onPressed: () => context.go('/discover'),
-              child: const Text('or find species in Discover'),
-            ),
+            TextButton(onPressed: () => context.go('/discover'), child: const Text('Find species in Discover')),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildError() {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.error_outline, size: 56),
-          const SizedBox(height: 16),
-          const Text("Couldn't load your care list"),
-          const SizedBox(height: 16),
-          OutlinedButton(
-            onPressed: () {
-              setState(() => viewState = HomeViewState.data);
-            },
-            child: const Text('Retry'),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildData(List<CareItem> items) {
+    final favorites = ref.watch(favoriteItemsProvider);
+    final doneTasks = ref.watch(doneTasksProvider);
     final filteredItems = items.where((item) {
-      if (selectedFilter == 'Pets') {
-        return item.type == IconType.pet;
-      }
-
-      if (selectedFilter == 'Plants') {
-        return item.type == IconType.plant;
-      }
-
-      return true;
+      final matchesType = selectedFilter == 'All' ||
+          (selectedFilter == 'Pets' && item.type == IconType.pet) ||
+          (selectedFilter == 'Plants' && item.type == IconType.plant) ||
+          (selectedFilter == 'Favorites' && favorites.contains(item.id));
+      final matchesSearch = item.name.toLowerCase().contains(searchText.toLowerCase()) ||
+          item.speciesName.toLowerCase().contains(searchText.toLowerCase());
+      return matchesType && matchesSearch;
     }).toList();
 
-    final dueCount =
-        sampleTasks.where((t) => !_doneTasks.contains(t.title)).length;
+    final dueCount = sampleTasks.where((task) => !doneTasks.contains(task.title)).length;
+    final width = MediaQuery.of(context).size.width;
+    final columns = width >= 700 ? 3 : 2;
 
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: [
-        Row(
-          children: ['All', 'Pets', 'Plants'].map((filter) {
-            final selected = selectedFilter == filter;
-
-            return Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                label: Text(filter),
-                selected: selected,
-                onSelected: (_) {
-                  setState(() {
-                    selectedFilter = filter;
-                  });
-                },
-                selectedColor: AppColors.primary,
-                backgroundColor: Colors.white,
-                showCheckmark: false,
-                labelStyle: TextStyle(
-                  color: selected ? Colors.white : AppColors.primary,
-                ),
-                side: const BorderSide(color: AppColors.border),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 600),
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            TextField(
+              decoration: const InputDecoration(
+                hintText: 'Search pets and plants',
+                prefixIcon: Icon(Icons.search),
+                border: OutlineInputBorder(),
               ),
-            );
-          }).toList(),
-        ),
-
-        const SizedBox(height: 20),
-
-        InkWell(
-          onTap: () => context.go('/reminders'),
-          child: SectionTitle(
-            title: 'Due today ($dueCount)',
-            action: 'See all',
-          ),
-        ),
-
-        const SizedBox(height: 10),
-
-        ...sampleTasks.map((task) {
-          final done = _doneTasks.contains(task.title);
-
-          return Card(
-            child: CheckboxListTile(
-              value: done,
-              onChanged: (value) {
-                setState(() {
-                  if (value == true) {
-                    _doneTasks.add(task.title);
-                  } else {
-                    _doneTasks.remove(task.title);
-                  }
-                });
-              },
-              title: Text(
-                task.title,
-                style: TextStyle(
-                  fontSize: 13,
-                  decoration: done ? TextDecoration.lineThrough : null,
-                  color: done ? AppColors.secondaryText : null,
-                ),
-              ),
-              secondary: Text(
-                done ? '${task.time} done' : task.time,
-                style: const TextStyle(fontSize: 11),
-              ),
-              controlAffinity: ListTileControlAffinity.leading,
-              activeColor: AppColors.primary,
-              dense: true,
+              onChanged: (value) => setState(() => searchText = value),
             ),
-          );
-        }),
-
-        const SizedBox(height: 20),
-
-        SectionTitle(
-          title: 'My pets & plants (${filteredItems.length})',
-        ),
-
-        const SizedBox(height: 12),
-
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: filteredItems.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            childAspectRatio: 0.95,
-          ),
-          itemBuilder: (context, index) {
-            final item = filteredItems[index];
-
-            return InkWell(
-              onTap: () => context.push('/items/${item.id}'),
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border.all(color: AppColors.border),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                padding: const EdgeInsets.all(8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Container(
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Icon(
-                          item.type == IconType.pet
-                              ? Icons.pets
-                              : Icons.eco,
-                          size: 45,
-                          color: AppColors.secondaryText,
-                        ),
-                      ),
+            const SizedBox(height: 16),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: ['All', 'Pets', 'Plants', 'Favorites'].map((filter) {
+                  final selected = selectedFilter == filter;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(filter),
+                      selected: selected,
+                      onSelected: (_) => setState(() => selectedFilter = filter),
+                      selectedColor: AppColors.primary,
+                      backgroundColor: Colors.white,
+                      showCheckmark: false,
+                      labelStyle: TextStyle(color: selected ? Colors.white : AppColors.primary),
+                      side: const BorderSide(color: AppColors.border),
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      item.name,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      item.description,
-                      style: TextStyle(
-                        color: item.description.startsWith('Overdue')
-                            ? AppColors.error
-                            : AppColors.secondaryText,
-                        fontSize: 11,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
+                  );
+                }).toList(),
               ),
-            );
-          },
+            ),
+            const SizedBox(height: 20),
+            InkWell(
+              onTap: () => context.go('/reminders'),
+              child: SectionTitle(title: 'Due today ($dueCount)', action: 'See all'),
+            ),
+            const SizedBox(height: 10),
+            ...sampleTasks.map((task) {
+              final done = doneTasks.contains(task.title);
+              return Card(
+                child: CheckboxListTile(
+                  value: done,
+                  onChanged: (_) => ref.read(doneTasksProvider.notifier).toggle(task.title),
+                  title: Text(
+                    task.title,
+                    style: TextStyle(
+                      fontSize: 14,
+                      decoration: done ? TextDecoration.lineThrough : null,
+                      color: done ? AppColors.secondaryText : null,
+                    ),
+                  ),
+                  secondary: Text(done ? '${task.time} done' : task.time),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  activeColor: AppColors.primary,
+                  dense: true,
+                ),
+              );
+            }),
+            const SizedBox(height: 20),
+            SectionTitle(title: 'My pets & plants (${filteredItems.length})'),
+            const SizedBox(height: 12),
+            if (filteredItems.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Text('No matching pets or plants found.', textAlign: TextAlign.center),
+              )
+            else
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: filteredItems.length,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  childAspectRatio: width < 400 ? 0.82 : 0.95,
+                ),
+                itemBuilder: (context, index) {
+                  final item = filteredItems[index];
+                  final isFavorite = favorites.contains(item.id);
+                  return InkWell(
+                    onTap: () => context.push('/items/${item.id}'),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        border: Border.all(color: AppColors.border),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      padding: const EdgeInsets.all(10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Container(
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                color: AppColors.surface,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Icon(
+                                item.type == IconType.pet ? Icons.pets : Icons.eco,
+                                size: 45,
+                                color: AppColors.secondaryText,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                              ),
+                              IconButton(
+                                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                                padding: EdgeInsets.zero,
+                                onPressed: () => ref.read(favoriteItemsProvider.notifier).toggle(item.id),
+                                icon: Icon(isFavorite ? Icons.favorite : Icons.favorite_border,
+                                  color: isFavorite ? AppColors.error : AppColors.secondaryText, size: 20),
+                                tooltip: isFavorite ? 'Remove favorite' : 'Add favorite',
+                              ),
+                            ],
+                          ),
+                          Text(
+                            item.description,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: item.description.startsWith('Overdue') ? AppColors.error : AppColors.secondaryText,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            const SizedBox(height: 80),
+          ],
         ),
-
-        const SizedBox(height: 80),
-      ],
+      ),
     );
   }
 }

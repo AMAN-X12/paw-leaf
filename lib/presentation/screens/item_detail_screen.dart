@@ -70,8 +70,8 @@ class ItemDetailScreen extends ConsumerWidget {
     final currentItem = item;
 
     final isPet = currentItem.type == IconType.pet;
-    final species = findSpecies(item.speciesId);
-    final speciesLabel = species?.name ?? item.speciesName;
+    final species = findSpecies(currentItem.speciesId);
+    final speciesLabel = species?.name ?? currentItem.speciesName;
 
     return Scaffold(
       appBar: AppBar(
@@ -79,7 +79,7 @@ class ItemDetailScreen extends ConsumerWidget {
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
         ),
-        title: Text(item.name),
+        title: Text(currentItem.name),
         actions: [
           IconButton(
             icon: const Icon(Icons.edit_outlined),
@@ -90,7 +90,7 @@ class ItemDetailScreen extends ConsumerWidget {
               Icons.delete_outline,
               color: AppColors.error,
             ),
-            onPressed: () => _confirmDelete(context, ref, item!),
+            onPressed: () => _confirmDelete(context, ref, currentItem),
           ),
         ],
       ),
@@ -114,7 +114,7 @@ class ItemDetailScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            item.name,
+            currentItem.name,
             style: const TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.bold,
@@ -122,12 +122,12 @@ class ItemDetailScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 5),
           Text(
-            item.speciesName,
+            currentItem.speciesName,
             style: const TextStyle(color: Colors.grey),
           ),
           const SizedBox(height: 5),
           Text(
-            item.since,
+            currentItem.since,
             style: const TextStyle(color: Colors.grey),
           ),
           const SizedBox(height: 20),
@@ -166,7 +166,7 @@ class ItemDetailScreen extends ConsumerWidget {
           const SizedBox(height: 10),
           _reminderCard(
             Icons.restaurant,
-            'Feed - ${item.name}',
+            'Feed - ${currentItem.name}',
             'Daily 8:00',
           ),
           _reminderCard(
