@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../providers/providers.dart';
 import '../../data/sample_data.dart';
-import '../../data/care_items_provider.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/section_title.dart';
 
@@ -35,16 +35,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             icon: const Icon(Icons.search),
             tooltip: 'Discover',
           ),
-          PopupMenuButton<HomeViewState>(
-            icon: const Icon(Icons.more_vert),
-            onSelected: (value) => setState(() => viewState = value),
-            itemBuilder: (context) => const [
-              PopupMenuItem(value: HomeViewState.loading, child: Text('Preview: Loading')),
-              PopupMenuItem(value: HomeViewState.empty, child: Text('Preview: Empty')),
-              PopupMenuItem(value: HomeViewState.error, child: Text('Preview: Error')),
-              PopupMenuItem(value: HomeViewState.data, child: Text('Preview: With data')),
-            ],
-          ),
         ],
       ),
       body: itemsAsync.when(
@@ -63,6 +53,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
       floatingActionButton: viewState == HomeViewState.data
           ? FloatingActionButton(
+              tooltip: 'Add pet or plant',
               backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
               onPressed: () => context.push('/items/new'),
@@ -123,7 +114,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Widget _buildData(List<CareItem> items) {
     final favorites = ref.watch(favoriteItemsProvider);
-    final doneTasks = ref.watch(doneTasksProvider);
+    final reminders = ref.watch(remindersProvider).value ?? <Reminder>[];
+    final now = DateTime.now();
+    // Due today = not done, and overdue or due today
+    final dueToday = reminders.where((r) {
+      if (r.done) return false;
+      final g = r.groupAt(now);
+      return g == ReminderGroup.overdue || g == ReminderGroup.today;
+    }).toList();
     final filteredItems = items.where((item) {
       final matchesType = selectedFilter == 'All' ||
           (selectedFilter == 'Pets' && item.type == IconType.pet) ||
@@ -134,7 +132,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       return matchesType && matchesSearch;
     }).toList();
 
-    final dueCount = sampleTasks.where((task) => !doneTasks.contains(task.title)).length;
+    final dueCount = dueToday.length;
     final width = MediaQuery.of(context).size.width;
     final columns = width >= 700 ? 3 : 2;
 
@@ -180,21 +178,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               child: SectionTitle(title: 'Due today ($dueCount)', action: 'See all'),
             ),
             const SizedBox(height: 10),
-            ...sampleTasks.map((task) {
-              final done = doneTasks.contains(task.title);
+            if (dueToday.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Text('Nothing due today'),
+              ),
+            ...dueToday.map((task) {
               return Card(
                 child: CheckboxListTile(
-                  value: done,
-                  onChanged: (_) => ref.read(doneTasksProvider.notifier).toggle(task.title),
-                  title: Text(
-                    task.title,
-                    style: TextStyle(
-                      fontSize: 14,
-                      decoration: done ? TextDecoration.lineThrough : null,
-                      color: done ? AppColors.secondaryText : null,
-                    ),
-                  ),
-                  secondary: Text(done ? '${task.time} done' : task.time),
+                  value: false,
+                  onChanged: (_) =>
+                      ref.read(setReminderDoneProvider)(task, true),
+                  title: Text(task.title, style: const TextStyle(fontSize: 14)),
+                  secondary: Text(task.time),
                   controlAffinity: ListTileControlAffinity.leading,
                   activeColor: AppColors.primary,
                   dense: true,

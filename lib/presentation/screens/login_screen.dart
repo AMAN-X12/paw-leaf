@@ -1,8 +1,9 @@
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../../data/auth_service.dart';
 import '../widgets/primary_button.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -15,6 +16,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   bool isLogin = true;
   bool hidePassword = true;
+  bool loading = false;
 
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
@@ -26,17 +28,54 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void submit() {
-    if (emailController.text.trim().isEmpty ||
-        passwordController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter email and password')),
-      );
+  void _say(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> submit() async {
+    final email = emailController.text.trim();
+    final password = passwordController.text;
+
+    if (email.isEmpty || password.isEmpty) {
+      _say('Please enter email and password');
+      return;
+    }
+    if (!email.contains('@')) {
+      _say('Please enter a valid email');
+      return;
+    }
+    if (password.length < 6) {
+      _say('Password must be at least 6 characters');
       return;
     }
 
-    // Temporary navigation. Firebase authentication comes later.
-    context.go('/home');
+    setState(() => loading = true);
+    try {
+      if (isLogin) {
+        await AuthService.signIn(email, password);
+      } else {
+        await AuthService.signUp(email, password);
+      }
+      // The router guard sends us to /home when the login works.
+    } on FirebaseAuthException catch (e) {
+      _say(AuthService.message(e));
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> _forgotPassword() async {
+    final email = emailController.text.trim();
+    if (!email.contains('@')) {
+      _say('Type your email first, then tap "Forgot password?"');
+      return;
+    }
+    try {
+      await AuthService.resetPassword(email);
+      _say('Reset link sent to $email');
+    } on FirebaseAuthException catch (e) {
+      _say(AuthService.message(e));
+    }
   }
 
   @override
@@ -141,7 +180,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       obscureText: hidePassword,
                       decoration: InputDecoration(
                         hintText: 'Password',
-                        suffixIcon: IconButton(
+                        suffixIcon: IconButton(tooltip: 'Show or hide password', 
                           onPressed: () {
                             setState(() {
                               hidePassword = !hidePassword;
@@ -159,21 +198,17 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 25),
 
                     PrimaryButton(
-                      label: isLogin ? 'Log in' : 'Sign up',
-                      onPressed: submit,
+                      label: loading
+                          ? 'Please wait...'
+                          : (isLogin ? 'Log in' : 'Sign up'),
+                      onPressed: loading ? () {} : submit,
                     ),
 
                     const SizedBox(height: 12),
 
                     if (isLogin)
                       TextButton(
-                        onPressed: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Password reset coming later'),
-                            ),
-                          );
-                        },
+                        onPressed: _forgotPassword,
                         child: const Text(
                           'Forgot password?',
                           style: TextStyle(
@@ -208,7 +243,14 @@ class _LoginScreenState extends State<LoginScreen> {
     final selected = isLogin == loginTab;
 
     return Expanded(
-      child: GestureDetector(
+      child: Semantics(
+        // Accessibility fix: a screen reader now announces these as buttons
+        button: true,
+        selected: selected,
+        label: text,
+        excludeSemantics: true,
+        onTap: () => setState(() => isLogin = loginTab),
+        child: GestureDetector(
         onTap: () {
           setState(() {
             isLogin = loginTab;
@@ -228,6 +270,7 @@ class _LoginScreenState extends State<LoginScreen> {
               fontWeight: FontWeight.w600,
             ),
           ),
+        ),
         ),
       ),
     );

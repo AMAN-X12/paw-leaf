@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
-import '../../data/sample_data.dart';
+import '../../domain/entities.dart';
+import '../providers/providers.dart';
 import '../widgets/primary_button.dart';
 
-class AddReminderScreen extends StatefulWidget {
+class AddReminderScreen extends ConsumerStatefulWidget {
   /// Set when editing an existing reminder (/reminders/:id).
   final String? reminderId;
 
@@ -15,10 +17,11 @@ class AddReminderScreen extends StatefulWidget {
   const AddReminderScreen({super.key, this.reminderId, this.itemId});
 
   @override
-  State<AddReminderScreen> createState() => _AddReminderScreenState();
+  ConsumerState<AddReminderScreen> createState() =>
+      _AddReminderScreenState();
 }
 
-class _AddReminderScreenState extends State<AddReminderScreen> {
+class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
   static const _types = ['Water', 'Feed', 'Vet visit', 'Other'];
   static const _repeats = [
     'Does not repeat',
@@ -42,14 +45,21 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
   @override
   void initState() {
     super.initState();
-    selectedItemId = widget.itemId ?? sampleItems.first.id;
+    selectedItemId = widget.itemId;
 
-    final existing = findReminder(widget.reminderId);
-    if (existing != null) {
-      _titleController.text = existing.title;
-      selectedType = existing.type;
-      final owner = sampleItems.where((i) => i.name == existing.forName);
-      if (owner.isNotEmpty) selectedItemId = owner.first.id;
+    // Editing: load the saved reminder into the form.
+    if (widget.reminderId != null) {
+      final all = ref.read(remindersProvider).value ?? <Reminder>[];
+      for (final r in all) {
+        if (r.id == widget.reminderId) {
+          _titleController.text = r.title;
+          selectedType = r.type;
+          selectedRepeat = r.repeat;
+          selectedItemId = r.itemId;
+          selectedDate = r.dueAt;
+          selectedTime = TimeOfDay.fromDateTime(r.dueAt);
+        }
+      }
     }
   }
 
@@ -109,13 +119,57 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
     setState(() => notifyMe = allow ?? false);
   }
 
-  void _save() {
+  Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${_titleController.text} saved')),
-    );
-    context.pop();
+    final items = ref.read(careItemsProvider).value ?? <CareItem>[];
+    final owner = itemById(items, selectedItemId ?? '');
+    if (owner.id.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Add a pet or plant first')),
+      );
+      return;
+    }
+
+    final due = DateTime(selectedDate.year, selectedDate.month,
+        selectedDate.day, selectedTime.hour, selectedTime.minute);
+    final title = _titleController.text.trim();
+
+    try {
+      if (_isEditing) {
+        await ref.read(remindersRepositoryProvider).update(Reminder(
+              id: widget.reminderId!,
+              title: title,
+              itemId: owner.id,
+              forName: owner.name,
+              type: selectedType,
+              repeat: selectedRepeat,
+              dueAt: due,
+              enabled: notifyMe,
+            ));
+      } else {
+        await ref.read(addReminderProvider)(Reminder(
+          id: 'r${DateTime.now().microsecondsSinceEpoch}',
+          title: title,
+          itemId: owner.id,
+          forName: owner.name,
+          type: selectedType,
+          repeat: selectedRepeat,
+          dueAt: due,
+          enabled: notifyMe,
+        ));
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$title saved')),
+      );
+      context.pop();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save: $e')),
+      );
+    }
   }
 
   Future<void> _confirmDelete() async {
@@ -140,7 +194,10 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
       ),
     );
 
-    if (delete == true && mounted) context.pop();
+    if (delete == true) {
+      await ref.read(remindersRepositoryProvider).remove(widget.reminderId!);
+      if (mounted) context.pop();
+    }
   }
 
   String _dateText(DateTime d) =>
@@ -149,9 +206,14 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final items = ref.watch(careItemsProvider).value ?? <CareItem>[];
+    if (items.isNotEmpty && itemByIdOrNull(items, selectedItemId ?? '') == null) {
+      selectedItemId = items.first.id;
+    }
+
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
+        leading: IconButton(tooltip: 'Back', 
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
         ),
@@ -165,7 +227,7 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
             _label('For'),
             DropdownButtonFormField<String>(
               value: selectedItemId,
-              items: sampleItems
+              items: items
                   .map(
                     (i) => DropdownMenuItem(
                       value: i.id,
@@ -266,7 +328,7 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
             Card(
               child: SwitchListTile(
                 value: notifyMe,
-                activeColor: AppColors.primary,
+                activeThumbColor: AppColors.primary,
                 title: const Text('Notify me'),
                 subtitle: const Text(
                   'Permission is asked the first time this is on. '

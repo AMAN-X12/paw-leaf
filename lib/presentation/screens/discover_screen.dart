@@ -1,24 +1,35 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../providers/providers.dart';
 import '../../data/sample_data.dart';
 
-class DiscoverScreen extends StatefulWidget {
+class DiscoverScreen extends ConsumerStatefulWidget {
   const DiscoverScreen({super.key});
 
   @override
-  State<DiscoverScreen> createState() => _DiscoverScreenState();
+  ConsumerState<DiscoverScreen> createState() => _DiscoverScreenState();
 }
 
-class _DiscoverScreenState extends State<DiscoverScreen> {
+class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   final _searchController = TextEditingController();
 
   SpeciesCategory selectedCategory = SpeciesCategory.plant;
   String query = '';
 
-  // Set from the connectivity check once the REST API + cache are added.
-  final bool showOfflineBanner = false;
+  // true when the last REST call failed (the saved list is shown instead)
+  bool showOfflineBanner = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Update the saved breeds from the web in the background.
+    ref.read(refreshBreedsProvider)().then((ok) {
+      if (mounted) setState(() => showOfflineBanner = !ok);
+    });
+  }
 
   @override
   void dispose() {
@@ -28,7 +39,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final results = sampleSpecies.where((s) {
+    // Saved plants/cats plus dog breeds from the REST API (cached in Drift)
+    final breeds = ref.watch(breedsProvider).value ?? <String>[];
+    final all = [...sampleSpecies, ...breeds.map(breedToSpecies)];
+
+    final results = all.where((s) {
       if (s.category != selectedCategory) return false;
       final q = query.trim().toLowerCase();
       if (q.isEmpty) return true;
@@ -49,7 +64,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               prefixIcon: const Icon(Icons.search),
               suffixIcon: query.isEmpty
                   ? null
-                  : IconButton(
+                  : IconButton(tooltip: 'Clear', 
                       icon: const Icon(Icons.close),
                       onPressed: () {
                         _searchController.clear();
@@ -156,7 +171,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
           const Center(
             child: Text(
-              'Data from Trefle, TheDogAPI, TheCatAPI',
+              'Dog breeds from dog.ceo. Plants and cats: saved data',
               style: TextStyle(
                 fontSize: 12,
                 color: AppColors.secondaryText,

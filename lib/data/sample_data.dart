@@ -1,91 +1,8 @@
-// Temporary sample data for the UI-only version of PawLeaf.
-// Firebase / REST API data replaces this later.
+// Static content: species care facts and the demo pets/plants that
+// are copied into the database the first time the app starts.
+import '../domain/entities.dart';
 
-enum IconType { pet, plant }
-
-class CareTask {
-  final String title;
-  final String time;
-  final bool isDone;
-
-  const CareTask({
-    required this.title,
-    required this.time,
-    this.isDone = false,
-  });
-}
-
-class CareItem {
-  final String id;
-  final String name;
-  final String description;
-  final IconType type;
-  final String speciesName; // e.g. "Dog - Labrador"
-  final String speciesId; // id used by the Species Care Tips screen
-  final String since; // e.g. "3 years | With you since Mar 2023"
-
-  const CareItem({
-    required this.id,
-    required this.name,
-    required this.description,
-    required this.type,
-    required this.speciesName,
-    required this.speciesId,
-    required this.since,
-  });
-}
-
-enum ReminderGroup { overdue, today, tomorrow, later }
-
-class ReminderItem {
-  final String id;
-  final String title;
-  final String forName; // name of the pet / plant
-  final String schedule; // "Daily | 8:00"
-  final ReminderGroup group;
-  final bool isDone;
-  final bool enabled;
-  final String type; // Water, Feed, Vet visit, Other
-
-  const ReminderItem({
-    required this.id,
-    required this.title,
-    required this.forName,
-    required this.schedule,
-    required this.group,
-    required this.type,
-    this.isDone = false,
-    this.enabled = true,
-  });
-}
-
-class CareEntry {
-  final String title;
-  final String time;
-  final String day; // Today, Yesterday
-  final String category; // Water, Feed, Other
-  final bool isNote;
-
-  const CareEntry({
-    required this.title,
-    required this.time,
-    required this.day,
-    required this.category,
-    this.isNote = false,
-  });
-}
-
-class PhotoEntry {
-  final String id;
-  final String label; // "12 Nov"
-  final String month; // "November 2026"
-
-  const PhotoEntry({
-    required this.id,
-    required this.label,
-    required this.month,
-  });
-}
+export '../domain/entities.dart';
 
 enum SpeciesCategory { plant, dog, cat }
 
@@ -106,11 +23,6 @@ class Species {
     required this.tips,
   });
 }
-
-const List<CareTask> sampleTasks = [
-  CareTask(title: 'Water Monstera', time: '9:00'),
-  CareTask(title: 'Feed Monty', time: '8:00', isDone: true),
-];
 
 const List<CareItem> sampleItems = [
   CareItem(
@@ -149,120 +61,6 @@ const List<CareItem> sampleItems = [
     speciesId: 'siamese',
     since: '2 years | With you since Aug 2024',
   ),
-];
-
-CareItem? findItem(String? id) {
-  for (final item in sampleItems) {
-    if (item.id == id) return item;
-  }
-  return null;
-}
-
-const List<ReminderItem> sampleReminders = [
-  ReminderItem(
-    id: '1',
-    title: 'Water Fern',
-    forName: 'Fern',
-    schedule: 'Was due yesterday 9:00',
-    group: ReminderGroup.overdue,
-    type: 'Water',
-  ),
-  ReminderItem(
-    id: '2',
-    title: 'Feed Monty',
-    forName: 'Monty',
-    schedule: 'Daily | 8:00',
-    group: ReminderGroup.today,
-    type: 'Feed',
-  ),
-  ReminderItem(
-    id: '3',
-    title: 'Water Monstera',
-    forName: 'Monstera',
-    schedule: 'Every 7 days | 9:00',
-    group: ReminderGroup.today,
-    type: 'Water',
-  ),
-  ReminderItem(
-    id: '4',
-    title: 'Fertilize Fern',
-    forName: 'Fern',
-    schedule: 'Monthly | 18:00',
-    group: ReminderGroup.tomorrow,
-    type: 'Other',
-  ),
-  ReminderItem(
-    id: '5',
-    title: 'Vet visit - Luna',
-    forName: 'Luna',
-    schedule: '12 Dec | 10:30',
-    group: ReminderGroup.later,
-    type: 'Vet visit',
-  ),
-  ReminderItem(
-    id: '6',
-    title: 'Groom Monty',
-    forName: 'Monty',
-    schedule: 'Done yesterday 17:30',
-    group: ReminderGroup.today,
-    type: 'Other',
-    isDone: true,
-  ),
-];
-
-ReminderItem? findReminder(String? id) {
-  for (final r in sampleReminders) {
-    if (r.id == id) return r;
-  }
-  return null;
-}
-
-const List<CareEntry> sampleCareEntries = [
-  CareEntry(
-    title: 'Fed - 1 cup',
-    time: '8:02',
-    day: 'Today',
-    category: 'Feed',
-  ),
-  CareEntry(
-    title: 'Walk, 30 min',
-    time: '7:10',
-    day: 'Today',
-    category: 'Other',
-    isNote: true,
-  ),
-  CareEntry(
-    title: 'Water refill',
-    time: '6:50',
-    day: 'Today',
-    category: 'Water',
-  ),
-  CareEntry(
-    title: 'Fed',
-    time: '18:00',
-    day: 'Yesterday',
-    category: 'Feed',
-  ),
-  CareEntry(
-    title: 'Groomed - brush',
-    time: '17:30',
-    day: 'Yesterday',
-    category: 'Other',
-    isNote: true,
-  ),
-];
-
-const List<PhotoEntry> samplePhotos = [
-  PhotoEntry(id: 'p12', label: '12 Nov', month: 'November 2026'),
-  PhotoEntry(id: 'p11', label: '11 Nov', month: 'November 2026'),
-  PhotoEntry(id: 'p10', label: '10 Nov', month: 'November 2026'),
-  PhotoEntry(id: 'p9', label: '9 Nov', month: 'November 2026'),
-  PhotoEntry(id: 'p8', label: '8 Nov', month: 'November 2026'),
-  PhotoEntry(id: 'p7', label: '7 Nov', month: 'November 2026'),
-  PhotoEntry(id: 'o20', label: '20 Oct', month: 'October 2026'),
-  PhotoEntry(id: 'o14', label: '14 Oct', month: 'October 2026'),
-  PhotoEntry(id: 'o3', label: '3 Oct', month: 'October 2026'),
-  PhotoEntry(id: 'm23', label: 'Mar 2023', month: 'March 2023'),
 ];
 
 const List<Species> sampleSpecies = [
@@ -426,5 +224,34 @@ Species? findSpecies(String? id) {
   for (final s in sampleSpecies) {
     if (s.id == id) return s;
   }
+  // Dog breeds that come from the REST API have ids like "dog-golden retriever"
+  if (id != null && id.startsWith('dog-')) {
+    return breedToSpecies(id.substring(4));
+  }
   return null;
+}
+
+// Turns a breed name from the API into a Species the screens can show.
+Species breedToSpecies(String breed) {
+  final title = breed
+      .split(' ')
+      .map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1))
+      .join(' ');
+  return Species(
+    id: 'dog-$breed',
+    name: title,
+    commonName: 'Dog breed',
+    category: SpeciesCategory.dog,
+    facts: const [
+      MapEntry('Walks', 'Daily'),
+      MapEntry('Feeding', 'Twice a day'),
+      MapEntry('Grooming', 'Weekly brushing'),
+      MapEntry('Vet check', 'Once a year'),
+    ],
+    tips: const [
+      'Fresh water must always be available',
+      'Daily exercise keeps your dog healthy',
+      'Keep vaccinations up to date',
+    ],
+  );
 }

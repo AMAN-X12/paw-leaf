@@ -1,42 +1,37 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
-import '../../data/sample_data.dart';
+import '../../domain/entities.dart';
+import '../providers/providers.dart';
 import '../widgets/section_title.dart';
 
-class RemindersScreen extends StatefulWidget {
+class RemindersScreen extends ConsumerStatefulWidget {
   const RemindersScreen({super.key});
 
   @override
-  State<RemindersScreen> createState() => _RemindersScreenState();
+  ConsumerState<RemindersScreen> createState() => _RemindersScreenState();
 }
 
-class _RemindersScreenState extends State<RemindersScreen> {
+class _RemindersScreenState extends ConsumerState<RemindersScreen> {
   bool showDone = false;
-
-  // Local copy of the on/off switches. Scheduling alarms comes later.
-  late final Map<String, bool> _enabled = {
-    for (final r in sampleReminders) r.id: r.enabled,
-  };
-
-  // Reminders marked done from the overdue card.
-  final Set<String> _markedDone = {};
-
-  bool _isDone(ReminderItem r) => r.isDone || _markedDone.contains(r.id);
 
   @override
   Widget build(BuildContext context) {
-    final visible = sampleReminders
-        .where((r) => showDone ? _isDone(r) : !_isDone(r))
-        .toList();
+    final async = ref.watch(remindersProvider);
+    final all = async.value ?? <Reminder>[];
+    final now = DateTime.now();
+    final visible = all.where((r) => showDone ? r.done : !r.done).toList();
 
-    List<ReminderItem> inGroup(ReminderGroup g) =>
-        visible.where((r) => r.group == g).toList();
+    List<Reminder> inGroup(ReminderGroup g) =>
+        visible.where((r) => r.groupAt(now) == g).toList();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Reminders')),
-      body: ListView(
+      body: async.isLoading && all.isEmpty
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
         padding: const EdgeInsets.all(12),
         children: [
           // Upcoming / Done switch
@@ -94,6 +89,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
       floatingActionButton: FloatingActionButton(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
+        tooltip: 'Add reminder',
         onPressed: () => context.push('/reminders/new'),
         child: const Icon(Icons.add),
       ),
@@ -102,7 +98,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
 
   List<Widget> _section(
     String title,
-    List<ReminderItem> items, {
+    List<Reminder> items, {
     bool overdue = false,
   }) {
     if (items.isEmpty) return [];
@@ -117,9 +113,9 @@ class _RemindersScreenState extends State<RemindersScreen> {
     ];
   }
 
-  Widget _reminderCard(ReminderItem r, {bool overdue = false}) {
-    final done = _isDone(r);
-    final on = _enabled[r.id] ?? true;
+  Widget _reminderCard(Reminder r, {bool overdue = false}) {
+    final done = r.done;
+    final on = r.enabled;
 
     return Card(
       shape: RoundedRectangleBorder(
@@ -139,7 +135,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
           ),
         ),
         subtitle: Text(
-          r.schedule,
+          r.scheduleAt(DateTime.now()),
           style: TextStyle(
             color: overdue ? AppColors.error : AppColors.secondaryText,
           ),
@@ -149,7 +145,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
             : overdue
                 ? OutlinedButton(
                     onPressed: () {
-                      setState(() => _markedDone.add(r.id));
+                      ref.read(setReminderDoneProvider)(r, true);
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(content: Text('${r.title} marked done')),
                       );
@@ -158,10 +154,10 @@ class _RemindersScreenState extends State<RemindersScreen> {
                   )
                 : Switch(
                     value: on,
-                    activeColor: AppColors.primary,
-                    onChanged: (value) {
-                      setState(() => _enabled[r.id] = value);
-                    },
+                    activeThumbColor: AppColors.primary,
+                    onChanged: (value) => ref
+                        .read(remindersRepositoryProvider)
+                        .update(r.copyWith(enabled: value)),
                   ),
       ),
     );

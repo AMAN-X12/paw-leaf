@@ -1,7 +1,9 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../../data/auth_service.dart';
+import '../../data/biometric_service.dart';
 import '../widgets/section_title.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -89,8 +91,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
 
-    // Firebase account deletion comes later.
-    if (delete == true && mounted) context.go('/login');
+    if (delete != true || !mounted) return;
+
+    // Hardware feature: ask for the fingerprint before a risky action.
+    final ok = await BiometricService().confirm('Confirm to delete your account');
+    if (!ok) {
+      _snack('Not confirmed. Account was not deleted.');
+      return;
+    }
+    try {
+      await AuthService.deleteAccount();
+      // The router guard sends the user to /login.
+    } on FirebaseAuthException catch (e) {
+      _snack(AuthService.message(e));
+    }
+  }
+
+  void _snack(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _testFingerprint() async {
+    final ok = await BiometricService().confirm('Verify it is you');
+    _snack(ok ? 'Verified' : 'Not recognised');
   }
 
   @override
@@ -103,14 +127,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // Account
           const SectionTitle(title: 'Account'),
           const SizedBox(height: 8),
-          const Card(
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: AppColors.surface,
-                child: Icon(Icons.person_outline, color: AppColors.primary),
-              ),
-              title: Text('name@example.com'),
-              subtitle: Text('Signed in'),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const CircleAvatar(
+                    backgroundColor: AppColors.surface,
+                    child:
+                        Icon(Icons.person_outline, color: AppColors.primary),
+                  ),
+                  title: Text(AuthService.email),
+                  subtitle: const Text('Signed in'),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.fingerprint),
+                  title: const Text('Check fingerprint lock'),
+                  subtitle: const Text('Used before deleting your account'),
+                  onTap: _testFingerprint,
+                ),
+              ],
             ),
           ),
 
@@ -124,7 +160,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 SwitchListTile(
                   value: allowNotifications,
-                  activeColor: AppColors.primary,
+                  activeThumbColor: AppColors.primary,
                   title: const Text('Allow notifications'),
                   onChanged: (value) {
                     setState(() => allowNotifications = value);
@@ -202,7 +238,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           SizedBox(
             width: double.infinity,
             child: OutlinedButton(
-              onPressed: () => context.go('/login'),
+              onPressed: () => AuthService.signOut(),
               style: OutlinedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(

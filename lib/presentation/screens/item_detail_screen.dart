@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../providers/providers.dart';
 import '../../data/sample_data.dart';
-import '../../data/care_items_provider.dart';
 
 class ItemDetailScreen extends ConsumerWidget {
   final String itemId;
@@ -95,17 +95,17 @@ class ItemDetailScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
+        leading: IconButton(tooltip: 'Back', 
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
         ),
         title: Text(currentItem.name),
         actions: [
-          IconButton(
+          IconButton(tooltip: 'Edit', 
             icon: const Icon(Icons.edit_outlined),
             onPressed: () => context.push('/items/${currentItem.id}/edit'),
           ),
-          IconButton(
+          IconButton(tooltip: 'Delete', 
             icon: const Icon(
               Icons.delete_outline,
               color: AppColors.error,

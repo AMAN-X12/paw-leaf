@@ -1,46 +1,41 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../providers/providers.dart';
 import '../../data/sample_data.dart';
 import '../widgets/section_title.dart';
 
-class CareLogScreen extends StatefulWidget {
+class CareLogScreen extends ConsumerStatefulWidget {
   final String itemId;
 
   const CareLogScreen({super.key, required this.itemId});
 
   @override
-  State<CareLogScreen> createState() => _CareLogScreenState();
+  ConsumerState<CareLogScreen> createState() => _CareLogScreenState();
 }
 
-class _CareLogScreenState extends State<CareLogScreen> {
+class _CareLogScreenState extends ConsumerState<CareLogScreen> {
   String selectedFilter = 'All';
 
-  // Local list. Entries are saved to Firestore later.
-  late final List<CareEntry> _entries = List.of(sampleCareEntries);
-
-  void _addEntry(String title, String category, {bool isNote = false}) {
-    final now = TimeOfDay.now();
-    final time =
-        '${now.hour}:${now.minute.toString().padLeft(2, '0')}';
-
-    setState(() {
-      _entries.insert(
-        0,
-        CareEntry(
-          title: title,
-          time: time,
-          day: 'Today',
-          category: category,
-          isNote: isNote,
-        ),
+  // Entries are saved in Firestore (see care_log_repository.dart).
+  Future<void> _addEntry(String title, String category,
+      {bool isNote = false}) async {
+    try {
+      await ref
+          .read(addCareLogEntryProvider)
+          .call(widget.itemId, title, category, isNote: isNote);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$title logged')),
       );
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$title logged')),
-    );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save: $e')),
+      );
+    }
   }
 
   Future<void> _addNote() async {
@@ -81,9 +76,12 @@ class _CareLogScreenState extends State<CareLogScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final item = findItem(widget.itemId) ?? sampleItems.first;
+    final items = ref.watch(careItemsProvider).value ?? sampleItems;
+    final item = itemById(items, widget.itemId);
+    final entries =
+        ref.watch(careLogProvider(widget.itemId)).value ?? <CareEntry>[];
 
-    final filtered = _entries.where((e) {
+    final filtered = entries.where((e) {
       if (selectedFilter == 'All') return true;
       return e.category == selectedFilter;
     }).toList();
@@ -95,7 +93,7 @@ class _CareLogScreenState extends State<CareLogScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
+        leading: IconButton(tooltip: 'Back', 
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
         ),

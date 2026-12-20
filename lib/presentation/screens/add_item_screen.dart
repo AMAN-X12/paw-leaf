@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../providers/providers.dart';
 import '../../data/sample_data.dart';
-import '../../data/care_items_provider.dart';
 
 class AddItemScreen extends ConsumerStatefulWidget {
   final String? itemId;
@@ -139,7 +139,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_isEditing ? 'Edit pet or plant' : 'Add pet or plant'),
-        leading: IconButton(
+        leading: IconButton(tooltip: 'Back', 
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
         ),
@@ -202,7 +202,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
               controller: _speciesController,
               decoration: InputDecoration(
                 hintText: 'Search species...',
-                suffixIcon: IconButton(
+                suffixIcon: IconButton(tooltip: 'Button', 
                   icon: const Icon(Icons.search),
                   onPressed: () => context.go('/discover'),
                 ),
