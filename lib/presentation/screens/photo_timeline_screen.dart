@@ -1,25 +1,55 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
-import '../../data/sample_data.dart';
+import '../providers/providers.dart';
+import '../../domain/entities.dart';
 import '../widgets/section_title.dart';
 
-class PhotoTimelineScreen extends StatefulWidget {
+class PhotoTimelineScreen extends ConsumerStatefulWidget {
   final String itemId;
 
   const PhotoTimelineScreen({super.key, required this.itemId});
 
   @override
-  State<PhotoTimelineScreen> createState() => _PhotoTimelineScreenState();
+  ConsumerState<PhotoTimelineScreen> createState() =>
+      _PhotoTimelineScreenState();
 }
 
-class _PhotoTimelineScreenState extends State<PhotoTimelineScreen> {
+class _PhotoTimelineScreenState extends ConsumerState<PhotoTimelineScreen> {
   // Up to two photo ids picked for the "Then vs now" comparison.
   final List<String> _selected = [];
 
-  PhotoEntry? _photo(String id) {
-    for (final p in samplePhotos) {
+  // Hardware feature 1: camera (image_picker). On Edge it opens a file chooser.
+  // The picture is saved in the Drift database, so it is still here after a restart.
+  Future<void> _takePhoto() async {
+    try {
+      final file = await ImagePicker().pickImage(
+        source: ImageSource.camera,
+        maxWidth: 1280, // smaller picture = smaller database
+        imageQuality: 70,
+      );
+      if (file == null) {
+        _say('You cancelled');
+        return;
+      }
+      final data = await file.readAsBytes(); // works on phone and web
+      await ref.read(savePhotoProvider)(widget.itemId, data);
+      _say('Photo saved');
+    } catch (e) {
+      _say('Camera not available: $e');
+    }
+  }
+
+  void _say(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  PhotoEntry? _photo(List<PhotoEntry> photos, String id) {
+    for (final p in photos) {
       if (p.id == id) return p;
     }
     return null;
@@ -49,8 +79,10 @@ class _PhotoTimelineScreenState extends State<PhotoTimelineScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.image_outlined,
-                        size: 96, color: Colors.white54),
+                    Flexible(
+                      child: Image.memory(photo.bytes,
+                          semanticLabel: 'Photo from ${photo.label}'),
+                    ),
                     const SizedBox(height: 12),
                     Text(
                       photo.label,
@@ -62,7 +94,7 @@ class _PhotoTimelineScreenState extends State<PhotoTimelineScreen> {
               Positioned(
                 top: 4,
                 right: 4,
-                child: IconButton(
+                child: IconButton(tooltip: 'Clear', 
                   icon: const Icon(Icons.close, color: Colors.white),
                   onPressed: () => Navigator.of(dialogContext).pop(),
                 ),
@@ -76,21 +108,27 @@ class _PhotoTimelineScreenState extends State<PhotoTimelineScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final item = findItem(widget.itemId) ?? sampleItems.first;
+    final items = ref.watch(careItemsProvider).value ?? <CareItem>[];
+    final item = itemById(items, widget.itemId);
+    final photos =
+        ref.watch(photosProvider(widget.itemId)).value ?? <PhotoEntry>[];
 
     // Order the two picked photos by their position in the timeline
     // (later in the list = older).
-    final picked = _selected.map(_photo).whereType<PhotoEntry>().toList()
-      ..sort((a, b) => samplePhotos.indexOf(b) - samplePhotos.indexOf(a));
+    final picked = _selected
+        .map((id) => _photo(photos, id))
+        .whereType<PhotoEntry>()
+        .toList()
+      ..sort((a, b) => photos.indexOf(b) - photos.indexOf(a));
 
     final months = <String>[];
-    for (final p in samplePhotos) {
+    for (final p in photos) {
       if (!months.contains(p.month)) months.add(p.month);
     }
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
+        leading: IconButton(tooltip: 'Back', 
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
         ),
@@ -107,14 +145,14 @@ class _PhotoTimelineScreenState extends State<PhotoTimelineScreen> {
               Expanded(
                 child: _compareBox(
                   picked.isNotEmpty ? picked.first.label : 'Then',
-                  picked.isNotEmpty,
+                  picked.isNotEmpty ? picked.first : null,
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: _compareBox(
                   picked.length == 2 ? picked.last.label : 'Now',
-                  picked.length == 2,
+                  picked.length == 2 ? picked.last : null,
                 ),
               ),
             ],
@@ -129,6 +167,17 @@ class _PhotoTimelineScreenState extends State<PhotoTimelineScreen> {
 
           const SizedBox(height: 20),
 
+          if (photos.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 40),
+              child: Center(
+                child: Text(
+                  'No photos yet. Tap the camera button.',
+                  style: TextStyle(color: AppColors.secondaryText),
+                ),
+              ),
+            ),
+
           for (final month in months) ...[
             SectionTitle(title: month),
             const SizedBox(height: 8),
@@ -138,7 +187,7 @@ class _PhotoTimelineScreenState extends State<PhotoTimelineScreen> {
               crossAxisCount: 3,
               crossAxisSpacing: 8,
               mainAxisSpacing: 8,
-              children: samplePhotos
+              children: photos
                   .where((p) => p.month == month)
                   .map(_photoTile)
                   .toList(),
@@ -152,18 +201,15 @@ class _PhotoTimelineScreenState extends State<PhotoTimelineScreen> {
       floatingActionButton: FloatingActionButton(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
-        onPressed: () {
-          // Camera is added later.
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Camera will be added later')),
-          );
-        },
+        tooltip: 'Take a photo',
+        onPressed: _takePhoto,
         child: const Icon(Icons.camera_alt_outlined),
       ),
     );
   }
 
-  Widget _compareBox(String label, bool filled) {
+  Widget _compareBox(String label, PhotoEntry? photo) {
+    final filled = photo != null;
     return Column(
       children: [
         Container(
@@ -174,11 +220,17 @@ class _PhotoTimelineScreenState extends State<PhotoTimelineScreen> {
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: AppColors.border),
           ),
-          child: Icon(
-            Icons.image_outlined,
-            size: 40,
-            color: filled ? AppColors.primary : AppColors.secondaryText,
-          ),
+          child: filled
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(11),
+                  child: Image.memory(photo.bytes,
+                      fit: BoxFit.cover, semanticLabel: 'Photo from $label'),
+                )
+              : const Icon(
+                  Icons.image_outlined,
+                  size: 40,
+                  color: AppColors.secondaryText,
+                ),
         ),
         const SizedBox(height: 6),
         Text(
@@ -207,10 +259,11 @@ class _PhotoTimelineScreenState extends State<PhotoTimelineScreen> {
         ),
         child: Stack(
           children: [
-            const Center(
-              child: Icon(
-                Icons.image_outlined,
-                color: AppColors.secondaryText,
+            Positioned.fill(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(7),
+                child: Image.memory(p.bytes,
+                    fit: BoxFit.cover, semanticLabel: 'Photo from ${p.label}'),
               ),
             ),
             Positioned(

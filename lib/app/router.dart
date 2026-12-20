@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 
 import '../presentation/screens/login_screen.dart';
@@ -13,8 +17,31 @@ import '../presentation/screens/species_care_screen.dart';
 import '../presentation/screens/settings_screen.dart';
 import '../presentation/widgets/app_shell.dart';
 
+// Tells GoRouter to check the guard again when the user logs in or out.
+class _AuthRefresh extends ChangeNotifier {
+  _AuthRefresh(Stream<User?> stream) {
+    _sub = stream.listen((_) => notifyListeners());
+  }
+  late final StreamSubscription<User?> _sub;
+
+  @override
+  void dispose() {
+    _sub.cancel();
+    super.dispose();
+  }
+}
+
 final appRouter = GoRouter(
   initialLocation: '/login',
+  refreshListenable: _AuthRefresh(FirebaseAuth.instance.authStateChanges()),
+  // LOGIN GUARD: logged-out users can only see /login
+  redirect: (context, state) {
+    final loggedIn = FirebaseAuth.instance.currentUser != null;
+    final onLogin = state.matchedLocation == '/login';
+    if (!loggedIn && !onLogin) return '/login';
+    if (loggedIn && onLogin) return '/home';
+    return null;
+  },
   routes: [
     // 1. Login / Sign Up
     GoRoute(

@@ -1,14 +1,8 @@
 import 'package:drift/drift.dart';
 
 import 'app_database.dart';
+import '../domain/repositories.dart';
 import 'sample_data.dart';
-
-abstract class CareItemsRepository {
-  Stream<List<CareItem>> watchAll();
-  Future<void> add(CareItem item);
-  Future<void> update(CareItem item);
-  Future<void> remove(String id);
-}
 
 class DriftCareItemsRepository implements CareItemsRepository {
   DriftCareItemsRepository(this._db);
@@ -45,7 +39,7 @@ class DriftCareItemsRepository implements CareItemsRepository {
         since: row.since,
       );
 
-  CareItemsRowsCompanion _toCompanion(CareItem item) => CareItemsRowsCompanion.insert(
+  CareItemRowsCompanion _toCompanion(CareItem item) => CareItemRowsCompanion.insert(
         id: item.id,
         name: item.name,
         description: Value(item.description),
