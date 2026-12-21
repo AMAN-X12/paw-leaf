@@ -215,7 +215,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
                           Text('Take photo / choose from gallery'),
                           Text(
                             'Tap to add. Press Save to keep it.',
-                            style: TextStyle(color: Colors.grey, fontSize: 12),
+                            style: TextStyle(color: AppColors.secondaryText, fontSize: 12),
                           ),
                         ],
                       ),
