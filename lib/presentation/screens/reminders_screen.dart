@@ -29,9 +29,10 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Reminders')),
-      body: async.isLoading && all.isEmpty
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
+      body: async.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => const Center(child: Text('Database error')),
+        data: (_) => ListView(
         padding: const EdgeInsets.all(12),
         children: [
           // Upcoming / Done switch
@@ -85,6 +86,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
 
           const SizedBox(height: 80),
         ],
+      ),
       ),
       floatingActionButton: FloatingActionButton(
         backgroundColor: AppColors.primary,

@@ -1,53 +1,38 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
 import '../../data/auth_service.dart';
 import '../../data/biometric_service.dart';
+import '../providers/providers.dart';
 import '../widgets/section_title.dart';
 
-class SettingsScreen extends StatefulWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
-  bool allowNotifications = true;
-  TimeOfDay defaultTime = const TimeOfDay(hour: 9, minute: 0);
-  String theme = 'System';
-
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _pickTime() async {
     final time = await showTimePicker(
       context: context,
-      initialTime: defaultTime,
+      initialTime: ref.read(defaultReminderTimeProvider),
     );
-    if (time != null) setState(() => defaultTime = time);
+    if (time != null) ref.read(defaultReminderTimeProvider.notifier).set(time);
   }
 
-  Future<void> _pickTheme() async {
-    final choice = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: const Text('Theme'),
-        children: ['System', 'Light', 'Dark']
-            .map(
-              (t) => SimpleDialogOption(
-                onPressed: () => Navigator.of(dialogContext).pop(t),
-                child: Row(
-                  children: [
-                    Expanded(child: Text(t)),
-                    if (t == theme) const Icon(Icons.check, size: 18),
-                  ],
-                ),
-              ),
-            )
-            .toList(),
-      ),
-    );
-    // UI only: the theme is applied app-wide later.
-    if (choice != null) setState(() => theme = choice);
+  // Lock the Care log with the fingerprint (a private screen, Week 13 idea).
+  // Changing the lock needs the fingerprint too.
+  Future<void> _setLock(bool value) async {
+    final ok = await BiometricService().confirm('Confirm to change the lock');
+    if (!ok) {
+      _snack('Not recognised. The lock was not changed.');
+      return;
+    }
+    ref.read(careLogLockProvider.notifier).set(value);
   }
 
   void _showInfo(String title, String message) {
@@ -94,7 +79,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (delete != true || !mounted) return;
 
     // Hardware feature: ask for the fingerprint before a risky action.
-    final ok = await BiometricService().confirm('Confirm to delete your account');
+    final ok =
+        await BiometricService().confirm('Confirm to delete your account');
     if (!ok) {
       _snack('Not confirmed. Account was not deleted.');
       return;
@@ -140,9 +126,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   subtitle: const Text('Signed in'),
                 ),
                 const Divider(height: 1),
+                SwitchListTile(
+                  secondary: const Icon(Icons.lock_outline),
+                  value: ref.watch(careLogLockProvider),
+                  activeThumbColor: AppColors.primary,
+                  title: const Text('Lock Care log with fingerprint'),
+                  subtitle: const Text('Ask for the fingerprint to open it'),
+                  onChanged: _setLock,
+                ),
+                const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.fingerprint),
-                  title: const Text('Check fingerprint lock'),
+                  title: const Text('Check fingerprint'),
                   subtitle: const Text('Used before deleting your account'),
                   onTap: _testFingerprint,
                 ),
@@ -152,43 +147,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           const SizedBox(height: 20),
 
-          // Notifications
-          const SectionTitle(title: 'Notifications'),
+          // Reminders
+          const SectionTitle(title: 'Reminders'),
           const SizedBox(height: 8),
           Card(
-            child: Column(
-              children: [
-                SwitchListTile(
-                  value: allowNotifications,
-                  activeThumbColor: AppColors.primary,
-                  title: const Text('Allow notifications'),
-                  onChanged: (value) {
-                    setState(() => allowNotifications = value);
-                  },
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  title: const Text('Default reminder time'),
-                  trailing: Text(
-                    defaultTime.format(context),
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  onTap: _pickTime,
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  title: const Text('Blocked? Open system settings'),
-                  trailing: const Icon(Icons.open_in_new, size: 18),
-                  onTap: () {
-                    // Opening system settings comes with the notifications work.
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('System settings will open here later'),
-                      ),
-                    );
-                  },
-                ),
-              ],
+            child: ListTile(
+              title: const Text('Default reminder time'),
+              subtitle: const Text('New reminders start at this time'),
+              trailing: Text(
+                ref.watch(defaultReminderTimeProvider).format(context),
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              onTap: _pickTime,
             ),
           ),
 
@@ -201,20 +171,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               children: [
                 ListTile(
-                  title: const Text('Theme'),
-                  trailing: Text(
-                    theme,
-                    style: const TextStyle(color: AppColors.secondaryText),
-                  ),
-                  onTap: _pickTheme,
-                ),
-                const Divider(height: 1),
-                ListTile(
                   title: const Text('Privacy policy'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _showInfo(
                     'Privacy policy',
-                    'The full policy will open in the browser later.',
+                    'PawLeaf stores your pets, plants, reminders and photo '
+                    'paths on this phone. Your email and your care log are '
+                    'stored in your private Firebase account; only you can '
+                    'read them. The camera and the fingerprint are used only '
+                    'when you tap their buttons. We do not show ads or share '
+                    'your data.',
                   ),
                 ),
                 const Divider(height: 1),
@@ -223,7 +189,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _showInfo(
                     'Data credits',
-                    'Species data from Trefle, TheDogAPI and TheCatAPI.\n\n'
+                    'Dog breeds: dog.ceo API (free). Plant and cat care tips '
+                    'are written for this app.\n\n'
                     'Care information is general only and is not medical or '
                     'veterinary advice.',
                   ),

@@ -46,6 +46,7 @@ class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
   void initState() {
     super.initState();
     selectedItemId = widget.itemId;
+    selectedTime = ref.read(defaultReminderTimeProvider); // from Settings
 
     // Editing: load the saved reminder into the form.
     if (widget.reminderId != null) {
@@ -85,38 +86,6 @@ class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
       initialTime: selectedTime,
     );
     if (time != null) setState(() => selectedTime = time);
-  }
-
-  // Permission rationale dialog. The real permission request comes later.
-  Future<void> _onNotifyChanged(bool value) async {
-    if (!value) {
-      setState(() => notifyMe = false);
-      return;
-    }
-
-    final allow = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Get reminders on time?'),
-        content: const Text(
-          'We use notifications only for your care reminders. '
-          'You can change this later.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Not now'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Allow'),
-          ),
-        ],
-      ),
-    );
-
-    if (!mounted) return;
-    setState(() => notifyMe = allow ?? false);
   }
 
   Future<void> _save() async {
@@ -329,13 +298,13 @@ class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
               child: SwitchListTile(
                 value: notifyMe,
                 activeThumbColor: AppColors.primary,
-                title: const Text('Notify me'),
+                title: const Text('Reminder is on'),
                 subtitle: const Text(
-                  'Permission is asked the first time this is on. '
-                  'If denied, the reminder is still saved and shown in the app.',
+                  'Turn off to pause it. It stays saved and can be switched '
+                  'on again in the Reminders list.',
                   style: TextStyle(fontSize: 12),
                 ),
-                onChanged: _onNotifyChanged,
+                onChanged: (value) => setState(() => notifyMe = value),
               ),
             ),
 
