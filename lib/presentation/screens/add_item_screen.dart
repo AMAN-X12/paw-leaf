@@ -4,11 +4,12 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../app/theme.dart';
 import '../providers/providers.dart';
 import '../../data/sample_data.dart';
+import '../widgets/item_photo.dart';
+import '../widgets/pick_photo.dart';
 
 class AddItemScreen extends ConsumerStatefulWidget {
   final String? itemId;
@@ -87,51 +88,13 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
-  // Week 13 pattern: await, null = cancelled (not an error), catch = real problem.
-  Future<void> _pickPhoto(ImageSource source) async {
+  Future<void> _choosePhoto() async {
     try {
-      final XFile? file = await ImagePicker().pickImage(
-        source: source,
-        maxWidth: 1280, // smaller picture = smaller database
-        imageQuality: 70,
-      );
-      if (file == null) {
-        _say('You cancelled');
-        return;
-      }
-      final data = await file.readAsBytes(); // works on phone and web
-      setState(() => _photoBytes = data);
+      final data = await pickPhoto(context);
+      if (data != null && mounted) setState(() => _photoBytes = data);
     } catch (e) {
-      _say('Failed: $e');
+      _say('Could not get the photo: $e');
     }
-  }
-
-  void _choosePhotoSource() {
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (sheetContext) => SafeArea(
-        child: Wrap(
-          children: [
-            ListTile(
-              leading: const Icon(Icons.camera_alt_outlined),
-              title: const Text('Take a photo'),
-              onTap: () {
-                Navigator.of(sheetContext).pop();
-                _pickPhoto(ImageSource.camera);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Choose from gallery'),
-              onTap: () {
-                Navigator.of(sheetContext).pop();
-                _pickPhoto(ImageSource.gallery);
-              },
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   Future<void> _saveItem() async {
@@ -223,7 +186,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
             ),
             const SizedBox(height: 24),
             InkWell(
-              onTap: _choosePhotoSource,
+              onTap: _choosePhoto,
               borderRadius: BorderRadius.circular(12),
               child: Container(
                 height: 130,
@@ -242,17 +205,20 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
                           semanticLabel: 'Chosen photo',
                         ),
                       )
-                    : const Column(
+                    : ItemPhoto(
+                        itemId: widget.itemId ?? '',
+                        fallback: const Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(Icons.camera_alt_outlined, size: 42),
                           SizedBox(height: 8),
                           Text('Take photo / choose from gallery'),
                           Text(
-                            'Tap to add. Saved in the photo timeline.',
+                            'Tap to add. Press Save to keep it.',
                             style: TextStyle(color: Colors.grey, fontSize: 12),
                           ),
                         ],
+                      ),
                       ),
               ),
             ),

@@ -67,38 +67,12 @@ class _CareLogScreenState extends ConsumerState<CareLogScreen> {
   }
 
   Future<void> _addNote() async {
-    final controller = TextEditingController();
-
     final text = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Add a note'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLines: 3,
-          decoration: const InputDecoration(
-            hintText: 'e.g. Walk, 30 min',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () =>
-                Navigator.of(dialogContext).pop(controller.text.trim()),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+      builder: (_) => const _NoteDialog(),
     );
-
-    controller.dispose();
-
     if (text != null && text.isNotEmpty) {
-      _addEntry(text, 'Other', isNote: true);
+      await _addEntry(text, 'Other', isNote: true);
     }
   }
 
@@ -299,6 +273,49 @@ class _CareLogScreenState extends ConsumerState<CareLogScreen> {
           style: const TextStyle(color: AppColors.secondaryText),
         ),
       ),
+    );
+  }
+}
+
+// The dialog owns its text controller, so the controller is disposed only
+// after the closing animation has finished.
+class _NoteDialog extends StatefulWidget {
+  const _NoteDialog();
+
+  @override
+  State<_NoteDialog> createState() => _NoteDialogState();
+}
+
+class _NoteDialogState extends State<_NoteDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Add a note'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLines: 3,
+        maxLength: 80, // same limit as firestore.rules
+        decoration: const InputDecoration(hintText: 'e.g. Walk, 30 min'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
+          child: const Text('Save'),
+        ),
+      ],
     );
   }
 }
