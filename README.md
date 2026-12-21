@@ -28,11 +28,12 @@ PawLeaf covers pets AND plants in one app, works offline, and is free.
 - Reminders: add, edit, delete, mark done, on/off switch (Drift)
 - Home "Due today" list from the reminders (Drift)
 - Care log with notes per pet or plant (Firestore)
-- Photo timeline with the camera, compare two photos (camera + Drift)
+- Photo timeline with the camera, compare two photos (camera + picture saved in Drift)
 - Discover: species care tips; dog breeds from a REST API with an offline cache (REST + Drift)
-- Settings: sign out, fingerprint check, delete account with fingerprint confirmation (local_auth)
+- Add pet or plant with a photo from the camera or the gallery (saved as the first picture in its photo timeline)
+- Settings: lock the Care log with the fingerprint, default reminder time, sign out, delete account with fingerprint confirmation (local_auth)
 
-**One feature I chose NOT to build:** push notifications for reminders (the "Notify me" switch is saved but no alarm rings yet). Reason: it needs exact-alarm permissions and a notification service, and the time was better spent on tests and the offline cache.
+**One feature I chose NOT to build:** push notifications for reminders (reminders are shown in the app; each one has an on/off switch, but no alarm rings). Reason: it needs exact-alarm permissions and a notification service, and the time was better spent on tests and the offline cache.
 
 ---
 
@@ -66,8 +67,12 @@ PawLeaf covers pets AND plants in one app, works offline, and is free.
 The login guard is the `redirect:` in `lib/app/router.dart`: a logged-out user can only see `/login`; a logged-in user who opens `/login` is sent to `/home`. `refreshListenable` re-checks it when the user logs in or out.
 
 ### State management: Riverpod
-1. Providers work directly with the Drift and Firestore streams (`StreamProvider`), so screens update by themselves.
-2. Providers can be overridden with fakes, which makes widget tests short.
+Why not only `setState`: lifting state up makes every widget in between accept values and callbacks it never uses, and moving a widget means editing every constructor on the way.
+What Riverpod gives: one home for the state outside any one widget, any widget can read it (no constructor passing), only the readers rebuild, and it is easy to test (plain Dart classes).
+1. Providers work directly with the Drift and Firestore streams (`StreamProvider` with `.when(loading, error, data)`), so screens update by themselves.
+2. Providers can be overridden with fakes (`ProviderScope` / `ProviderContainer` overrides), which makes tests short.
+
+How it is used: `ProviderScope` once at the top; `Notifier` + `NotifierProvider` for state (favourites, sync state); screens are `ConsumerWidget` / `ConsumerStatefulWidget`; `ref.watch` in `build` (rebuilds), `ref.read(...)` in buttons (no rebuild). Rule: replace the state with a NEW value, never edit the old one (`state = {...state, id}`).
 
 ---
 
@@ -90,9 +95,9 @@ tool/             coverage_summary.dart
 
 | Screen | Notifier / provider | Use case | Repository | Data source |
 |---|---|---|---|---|
-| Discover screen | `breedsProvider`, `refreshBreedsProvider` (Riverpod) | `RefreshBreeds` | `BreedsRepository` (interface) -> `BreedsRepositoryImpl` | Dog CEO REST API, saved into Drift |
+| Discover screen | `refreshBreedsProvider` and `breedsProvider` (Riverpod) | `RefreshBreeds` | `BreedsRepository` (interface) -> `BreedsRepositoryImpl` | Dog CEO REST API, saved into Drift (`BreedRows`) |
 
-The screen only reads Drift. `refresh()` copies the web data into Drift in the background. If the web call fails the saved list stays and an "Offline" banner shows.
+The screen only reads Drift (one source of truth). The sync step (`refresh()`) copies the web data into Drift in the background and returns `true` (updated) or `false` (offline). If it fails, the saved list stays and an "Offline" banner shows.
 
 Other data: pets and plants and reminders and photos: Drift. Care log: Firestore (`users/{uid}/careLog`). Species care tips: bundled reference data.
 
@@ -125,7 +130,7 @@ Level reached: **Gold** (11 screens).
 | Reminders, Add reminder, Home "Due today" | Drift database | `reminders_repository.dart` |
 | Care Log | Firestore | `care_log_repository.dart`, `firestore.rules` |
 | Discover | REST API + Drift offline cache | `breeds_api.dart`, `breeds_repository.dart` |
-| Photo Timeline | Camera (`image_picker`) + Drift | `photo_timeline_screen.dart`, `photos_repository.dart` |
+| Photo Timeline | Camera (`image_picker`) + picture saved in Drift | `photo_timeline_screen.dart`, `photos_repository.dart` |
 | Settings | Biometrics (`local_auth`), sign out, delete account | `biometric_service.dart` |
 
 ---
@@ -150,8 +155,9 @@ Level reached: **Gold**. The list lives in ONE place (repository behind a Riverp
 | Home | Taps the heart | Marks / unmarks favourite | ☑ |
 | Home | Ticks a "Due today" task | Marks the reminder done, it leaves the list | ☑ |
 | Home | List is empty | Shows an empty-state message | ☑ |
+| Add | Taps the photo box | Bottom sheet: take a photo or choose from the gallery; the picture is previewed (cancel shows "You cancelled") | ☑ |
 | Add | Taps Save with an empty name | Shows a red message, stays | ☑ |
-| Add | Taps Save with valid data | Saves to Drift, shows "Saved", goes back, Home shows it | ☑ |
+| Add | Taps Save with valid data | Saves to Drift (and the photo to the timeline), shows "Saved", goes back, Home shows it | ☑ |
 | Detail | Taps edit | Opens the form filled with the item | ☑ |
 | Detail | Taps delete | Asks "Delete?", then removes and goes back | ☑ |
 | Detail | Opens an id that does not exist | Shows "Item not found" | ☑ |
@@ -168,7 +174,10 @@ Level reached: **Gold**. The list lives in ONE place (repository behind a Riverp
 | Add Reminder | Saves, then edits, then deletes (with dialog) | Drift updated each time | ☑ |
 | Discover | Types a word / taps a category | Filters plants, cats and dogs | ☑ |
 | Discover | Opens the screen with no internet | Shows saved breeds and an "Offline" banner | ☑ |
+| Settings | Turns on "Lock Care log with fingerprint" | Fingerprint dialog first; if it is you the lock is on | ☑ |
+| Care Log | Opens it while the lock is on | Fingerprint dialog; "The care log is locked" with an Unlock button until it succeeds | ☑ |
 | Settings | Taps Check fingerprint | Fingerprint dialog, then "Verified" or "Not recognised" | ☑ |
+| Settings | Changes the default reminder time | New reminders start at that time | ☑ |
 | Settings | Taps Sign out | Firebase sign out, guard shows Login | ☑ |
 | Settings | Taps Delete account | Dialog, then fingerprint, then Firebase delete | ☑ |
 
@@ -203,11 +212,11 @@ Before / after screenshots at 360 px and 1000 px for two screens: `docs/layout/`
 | Detail | One pet or plant | Drift | Read, Delete | Done |
 | Reminders | Schedule, done, on/off | Drift | Read, Update, Delete | Done |
 | Add / Edit Reminder | Reminder fields | Drift | Add, Update, Delete | Done |
-| Care Log | Entries per item | Firestore | Read (live), Add | Done |
-| Photo Timeline | Pictures and dates | Drift (bytes) | Read, Add | Done |
+| Care Log | Entries per item | Firestore | Read (live), Add | Done (can be locked with the fingerprint) |
+| Photo Timeline | Photo (bytes), label, date | Drift | Read, Add | Done |
 | Discover | Dog breeds | REST API cached in Drift | Read, refresh | Done |
 | Discover / Species Care | Plant and cat tips | Bundled reference data | Read | Static content |
-| Settings | Email, fingerprint | Firebase Auth, local_auth | Read | Done |
+| Settings | Email, fingerprint lock, default reminder time | Firebase Auth, local_auth, Riverpod notifiers (in memory) | Read, change | Done |
 
 ### Drift (local database)
 - Tables: `CareItemRows`, `BreedRows`, `ReminderRows`, `PhotoRows` in `lib/data/app_database.dart`. `schemaVersion = 3` with a migration from 1 and 2.
@@ -223,15 +232,26 @@ Before / after screenshots at 360 px and 1000 px for two screens: `docs/layout/`
 - Why the rules matter even though the app looks correct: the app can be bypassed (anyone can call Firestore directly), the rules run on the server.
 - Firestore works offline with its own cache: add an entry in airplane mode, it appears at once and syncs later.
 
-### REST API and offline cache (Week 12 Part B pattern)
+### REST API and the offline pattern (Week 12 Part B)
 - API: Dog CEO `https://dog.ceo/api/breeds/list/all` (no key needed). Freezed model `Breed`.
-- Pattern: the screen reads Drift only; a separate sync step (`refresh()`) copies the web data into Drift. First run: list fills after the call. Later runs: list is instant, refresh runs in the background. Offline: saved list + "Offline" banner. Search is a local filter, not a web call.
-- Errors turn into plain messages: timeout, no connection, bad data.
+- **One source of truth:** web service -> sync step -> database -> screen. The screen only reads the database, so it works offline by design, is fast (data is already on the phone) and is safe (a failed sync keeps the old data).
+- Saved copy: table `BreedRows` (primary key = the name); the whole copy is replaced all or nothing with `batch` (`deleteAll` + `insertAll`).
+- Sync step: `refresh()` in `BreedsRepositoryImpl` gets the breeds from the API and replaces the saved copy. It returns `true` on success and `false` on any failure (timeout, no connection, bad data); on failure the old data is not touched.
+- Screen: when `refresh()` returns `false` a banner "Offline - showing saved results" appears; the list is always read from the database.
+
+| Try this | What I see |
+|---|---|
+| First ever run (no saved data) | progress bar, then the breeds appear |
+| Run again | list is instant; progress bar while it refreshes in the background |
+| Airplane mode, reopen Discover | list stays, banner shows "Offline - showing saved results" |
+| Restart while offline | the saved breeds are still there |
+
+**Which storage tool when** (Week 12): a dark-mode switch: SharedPreferences (not used); a list you search and sort: Drift (pets, reminders, photos); data shared between phones: Firestore (care log); a login token: secure storage (not used, Firebase keeps the session); offline copy of web data: Drift (breeds).
 
 ### B3: the three lines about my project
 1. The list that comes from the web is the dog breeds in Discover.
 2. The table that holds its saved copy is `BreedRows`.
-3. With no internet the user still sees the saved breeds and an "Offline" banner; nothing breaks.
+3. With no internet the user still sees the saved breeds and the banner "Offline - showing saved results"; nothing breaks.
 
 ### Week 12 Part D: short answers
 - **One getter per column:** the getter name is the column name, its type and rules define the column; Drift generates the data class, the companion and the SQL.
@@ -241,21 +261,41 @@ Before / after screenshots at 360 px and 1000 px for two screens: `docs/layout/`
 - **JSON:** benefits: readable, universal, good for small storage and moving data. Limits: no queries, types or migrations. Use a database to search, update and keep lots of data.
 - **Do all phones have SQLite?** Android and iOS contain it; Flutter apps bundle their own copy. The web needs `sqlite3.wasm` + `drift_worker.js` (stored in IndexedDB).
 
+### Week 12 exit ticket
+1. **Why does the screen read only from the database?** Then the app works offline, is fast, and a failed sync cannot break the screen.
+2. **Why must an update have a `where`?** Without it EVERY row is changed.
+3. **Which rule line keeps one user out of another's data?** `request.auth.uid == uid` (the uid in the path must equal the signed-in user).
+
 ### Loading, error and empty states
-Loading: progress indicator. Error: readable message (never a raw exception). Empty: "Nothing here yet" style message. Write failed: SnackBar "Could not save" and the form stays open.
+Lists use `.when(loading, error, data)`: loading shows a progress indicator, error shows a readable message (never a raw exception). Empty: "Nothing here yet" style message. Write failed: SnackBar "Could not save" and the form stays open.
 
 ### Not done yet / known limits
 - Push notifications for reminders (switch is saved, no alarm).
 - Care log is not cached for a first-ever offline start (Firestore cache needs one online visit).
-- Photos are stored as bytes in the database; a very large number of photos would need file storage.
-- Favourites are kept in memory only.
+- Photos are stored as bytes inside the Drift database (resized to 1280 px, quality 70), so they survive a restart and work on the phone and in the browser; a very large number of photos would need file storage.
+- Favourites, the Care log lock and the default reminder time are kept in memory only (they reset when the app is closed).
+- No dark theme (the colours are fixed light colours).
 
 ---
 
 ## 7. Hardware (Week 13)
 
-| Feature | Package | Where | Notes |
+Pattern for every hardware call: `try { await plugin... ; null or false = the user cancelled, not an error } catch (e) { tell the user in words }`. The answer can be NO, and the app must still work.
+
+| Feature | Package | Which screen / button | What happens on No |
 |---|---|---|---|
+| Camera / gallery | `image_picker` (`pickImage`, camera or gallery, `maxWidth: 1280`, `imageQuality: 70`) | Photo Timeline camera button; Add pet or plant photo box | Cancel returns `null`: message "You cancelled" (not an error). A problem is caught: "Camera not available: ...". |
+| Fingerprint / face / PIN | `local_auth` (`isDeviceSupported`, `authenticate`) | Settings: lock switch for the Care log (a private screen), "Check fingerprint", and before Delete account | `false` (cancelled or not recognised): "Not recognised" / "Not confirmed", account is NOT deleted. In a browser there is no biometrics, so the check is skipped there. |
+
+- The app only gets true or false; it never sees the fingerprint. It proves who holds the phone, not who the user is to the server: the Firebase login is still needed.
+- The picture is read with `readAsBytes()` and saved in Drift (a blob column), so the photo is still in the timeline after a restart.
+- Where I ran each demo: camera and biometrics on the Android phone (browsers have no biometrics; in Edge the camera is only a file chooser).
+- Android setup: `USE_BIOMETRIC` and `INTERNET` permissions, `MainActivity : FlutterFragmentActivity()`, `minSdk 24`; stop and re-run after editing Manifest or Kotlin files (hot reload does not apply them). Emulator: set a PIN or fingerprint first.
+- GPS (`geolocator`) is not used in PawLeaf; two hardware features (camera, biometrics) are enough for the course minimum.
+
+Common setup errors and fixes (from the check sheet): Samsung Auto Blocker greyed USB debugging (turn it off), `uiUnavailable` (use `FlutterFragmentActivity`), "No screen lock" (set a PIN), Gradle lock timeout (`gradlew --stop`), "Could not close incremental caches" (project and pub cache on different drives: `kotlin.incremental=false`), phone not listed (data cable, accept the prompt).
+
+---|---|---|---|
 | Camera | `image_picker` | Photo Timeline | Cancel shows "You cancelled" (not an error). On Edge it opens a file chooser. Picture is resized (1280 px, quality 70) and saved in Drift. |
 | Biometrics | `local_auth` | Settings | Fingerprint check, and confirmation before deleting the account. "Not recognised" is a normal answer. |
 
@@ -276,7 +316,7 @@ Each test fakes ONE layer. Everything above it is real. No phone, no internet, n
 | Model / entity (first tests: `test`, `group`, `setUp`, `expect`) | `entities_test.dart` | nothing (JSON typed by hand) |
 | Repository | `breeds_repository_test.dart` | data sources: mocktail fake API (`when`, `thenAnswer`, `thenThrow`, `verify`) and a hand-made fake cache (a list instead of a database) |
 | Use cases | `usecases_test.dart` | the repository below: mocktail mock or a hand-made fake; `verifyNever` proves nothing is saved when the input is wrong |
-| Notifier / provider | `notifier_test.dart` | `ProviderContainer` with `overrideWithValue(mock repository)`; checks the sequence of states (loading, then data) |
+| Notifier / provider | `notifier_test.dart` | `ProviderContainer` with `overrideWithValue(mock repository)`; checks the sequence of states: favourites toggle states; reminders loading, then data |
 | Widget | `widgets_test.dart` | `ProviderScope` overrides + `MaterialApp`; `pump`, `find`, `tap`, `findsOneWidget` |
 
 Examples of what is checked: a slow server gives `false` and the saved list is untouched (`thenThrow(TimeoutException)`); an empty title throws and the repository is never called (`verifyNever`); Reminders shows a spinner, then the reminder (`Completer` + `pump`); Discover offline shows the saved breed and the banner.

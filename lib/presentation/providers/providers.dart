@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show TimeOfDay;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/entities.dart';
@@ -77,3 +78,24 @@ CareItem itemById(List<CareItem> items, String id) =>
       speciesId: '',
       since: '',
     );
+
+// Settings: the time a new reminder starts with.
+class DefaultReminderTimeNotifier extends Notifier<TimeOfDay> {
+  @override
+  TimeOfDay build() => const TimeOfDay(hour: 9, minute: 0);
+  void set(TimeOfDay time) => state = time;
+}
+
+final defaultReminderTimeProvider =
+    NotifierProvider<DefaultReminderTimeNotifier, TimeOfDay>(
+        DefaultReminderTimeNotifier.new);
+
+// Settings: is the Care log locked with the fingerprint?
+class CareLogLockNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+  void set(bool locked) => state = locked;
+}
+
+final careLogLockProvider =
+    NotifierProvider<CareLogLockNotifier, bool>(CareLogLockNotifier.new);

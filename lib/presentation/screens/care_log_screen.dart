@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../providers/providers.dart';
+import '../../data/biometric_service.dart';
 import '../../data/sample_data.dart';
 import '../widgets/section_title.dart';
 
@@ -18,6 +19,33 @@ class CareLogScreen extends ConsumerStatefulWidget {
 
 class _CareLogScreenState extends ConsumerState<CareLogScreen> {
   String selectedFilter = 'All';
+  bool _unlocked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(_unlock);
+  }
+
+  // If the lock is on (Settings), the fingerprint opens the Care log.
+  Future<void> _unlock() async {
+    if (!ref.read(careLogLockProvider)) {
+      setState(() => _unlocked = true);
+      return;
+    }
+    final ok = await BiometricService().confirm('Unlock the care log');
+    if (!mounted) return;
+    if (ok) {
+      setState(() => _unlocked = true);
+    } else {
+      _say('Not recognised');
+    }
+  }
+
+  void _say(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
 
   // Entries are saved in Firestore (see care_log_repository.dart).
   Future<void> _addEntry(String title, String category,
@@ -76,6 +104,31 @@ class _CareLogScreenState extends ConsumerState<CareLogScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_unlocked) {
+      return Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: 'Back',
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => context.pop(),
+          ),
+          title: const Text('Care log'),
+        ),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.lock_outline, size: 56),
+              const SizedBox(height: 12),
+              const Text('The care log is locked'),
+              const SizedBox(height: 12),
+              FilledButton(onPressed: _unlock, child: const Text('Unlock')),
+            ],
+          ),
+        ),
+      );
+    }
+
     final items = ref.watch(careItemsProvider).value ?? sampleItems;
     final item = itemById(items, widget.itemId);
     final entries =
@@ -99,7 +152,10 @@ class _CareLogScreenState extends ConsumerState<CareLogScreen> {
         ),
         title: Text('Care log - ${item.name}'),
       ),
-      body: ListView(
+      body: ref.watch(careLogProvider(widget.itemId)).when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(child: Text('Could not load: $e')),
+        data: (_) => ListView(
         padding: const EdgeInsets.all(12),
         children: [
           const SectionTitle(title: 'Log care now'),
@@ -202,6 +258,7 @@ class _CareLogScreenState extends ConsumerState<CareLogScreen> {
               ),
             ),
         ],
+      ),
       ),
     );
   }

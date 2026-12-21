@@ -1,7 +1,10 @@
 
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../app/theme.dart';
 import '../providers/providers.dart';
@@ -28,6 +31,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
   String selectedType = 'Pet';
   DateTime? selectedDate;
   bool suggestReminders = true;
+  Uint8List? _photoBytes; // picked photo (saved to the photo timeline on Save)
 
   bool get _isEditing => widget.itemId != null;
 
@@ -78,6 +82,58 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     }
   }
 
+  void _say(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  // Week 13 pattern: await, null = cancelled (not an error), catch = real problem.
+  Future<void> _pickPhoto(ImageSource source) async {
+    try {
+      final XFile? file = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1280, // smaller picture = smaller database
+        imageQuality: 70,
+      );
+      if (file == null) {
+        _say('You cancelled');
+        return;
+      }
+      final data = await file.readAsBytes(); // works on phone and web
+      setState(() => _photoBytes = data);
+    } catch (e) {
+      _say('Failed: $e');
+    }
+  }
+
+  void _choosePhotoSource() {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: const Text('Take a photo'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                _pickPhoto(ImageSource.camera);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choose from gallery'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                _pickPhoto(ImageSource.gallery);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _saveItem() async {
     if (!_formKey.currentState!.validate()) {
       return;
@@ -121,6 +177,10 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
       } else {
         await repository.add(newItem);
       }
+      // The photo becomes the first picture in this item's photo timeline.
+      if (_photoBytes != null) {
+        await ref.read(savePhotoProvider)(newItem.id, _photoBytes!);
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Saved')),
@@ -162,24 +222,38 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
               },
             ),
             const SizedBox(height: 24),
-            Container(
-              height: 130,
-              decoration: BoxDecoration(
-                color: AppColors.lightSurface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: const Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.camera_alt_outlined, size: 42),
-                  SizedBox(height: 8),
-                  Text('Take photo / choose from gallery'),
-                  Text(
-                    'Photo upload will be added later',
-                    style: TextStyle(color: Colors.grey, fontSize: 12),
-                  ),
-                ],
+            InkWell(
+              onTap: _choosePhotoSource,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                height: 130,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: AppColors.lightSurface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: _photoBytes != null
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(11),
+                        child: Image.memory(
+                          _photoBytes!,
+                          fit: BoxFit.cover,
+                          semanticLabel: 'Chosen photo',
+                        ),
+                      )
+                    : const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.camera_alt_outlined, size: 42),
+                          SizedBox(height: 8),
+                          Text('Take photo / choose from gallery'),
+                          Text(
+                            'Tap to add. Saved in the photo timeline.',
+                            style: TextStyle(color: Colors.grey, fontSize: 12),
+                          ),
+                        ],
+                      ),
               ),
             ),
             const SizedBox(height: 20),
