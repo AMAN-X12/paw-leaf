@@ -2,13 +2,13 @@
 import 'package:flutter/material.dart';
 
 class AppColors {
-  static const Color primary = Color(0xFF252525);
-  static const Color background = Color(0xFFFFFFFF);
-  static const Color surface = Color(0xFFF3F3F3);
-  static const Color border = Color(0xFFD0D0D0);
-  static const Color secondaryText = Color(0xFF777777);
-  static const Color error = Color(0xFFB83D3D);
-  static const Color lightSurface = Color(0xFFF3F3F3);
+  static const Color primary = Color(0xFF2F5D46);
+  static const Color background = Color(0xFFFAF6EA);
+  static const Color surface = Color(0xFFEFE9D6);
+  static const Color border = Color(0xFFD9D2BB);
+  static const Color secondaryText = Color(0xFF5C665A);
+  static const Color error = Color(0xFFA63D32);
+  static const Color lightSurface = Color(0xFFF1ECDB);
 }
 
 final ThemeData appTheme = ThemeData(
@@ -19,6 +19,10 @@ final ThemeData appTheme = ThemeData(
     seedColor: AppColors.primary,
     primary: AppColors.primary,
     surface: AppColors.background,
+    surfaceContainerLow: AppColors.background,
+    surfaceContainer: AppColors.background,
+    surfaceContainerHigh: AppColors.background,
+    secondaryContainer: AppColors.surface,
     error: AppColors.error,
   ),
 
@@ -26,6 +30,7 @@ final ThemeData appTheme = ThemeData(
     backgroundColor: AppColors.background,
     foregroundColor: AppColors.primary,
     elevation: 0,
+    surfaceTintColor: Colors.transparent,
     centerTitle: false,
     titleTextStyle: TextStyle(
       fontSize: 20,
@@ -34,8 +39,12 @@ final ThemeData appTheme = ThemeData(
     ),
   ),
 
+  bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+    backgroundColor: AppColors.background,
+  ),
+
   cardTheme: CardThemeData(
-    color: AppColors.background,
+    color: Color(0xFFFFFDF6),
     elevation: 0,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(12),

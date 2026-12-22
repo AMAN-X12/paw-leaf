@@ -131,7 +131,7 @@ class ItemDetailScreen extends ConsumerWidget {
                 child: Icon(
                   isPet ? Icons.pets : Icons.eco,
                   size: 65,
-                  color: Colors.grey,
+                  color: AppColors.secondaryText,
                 ),
               ),
             ),
@@ -147,12 +147,12 @@ class ItemDetailScreen extends ConsumerWidget {
           const SizedBox(height: 5),
           Text(
             currentItem.speciesName,
-            style: const TextStyle(color: Colors.grey),
+            style: const TextStyle(color: AppColors.secondaryText),
           ),
           const SizedBox(height: 5),
           Text(
             currentItem.since,
-            style: const TextStyle(color: Colors.grey),
+            style: const TextStyle(color: AppColors.secondaryText),
           ),
           const SizedBox(height: 20),
           Row(
@@ -245,7 +245,7 @@ class ItemDetailScreen extends ConsumerWidget {
                     index: index,
                     fallback: const Icon(
                       Icons.image_outlined,
-                      color: Colors.grey,
+                      color: AppColors.secondaryText,
                     ),
                   ),
                 ),
@@ -301,7 +301,7 @@ class ItemDetailScreen extends ConsumerWidget {
         title: Text(title),
         trailing: Text(
           time,
-          style: const TextStyle(color: Colors.grey),
+          style: const TextStyle(color: AppColors.secondaryText),
         ),
       ),
     );
@@ -314,7 +314,7 @@ class ItemDetailScreen extends ConsumerWidget {
       title: Text(title),
       trailing: Text(
         time,
-        style: const TextStyle(color: Colors.grey),
+        style: const TextStyle(color: AppColors.secondaryText),
       ),
     );
   }

@@ -1,3 +1,4 @@
+import '../../app/theme.dart';
 
 import 'package:flutter/material.dart';
 
@@ -28,7 +29,7 @@ class SectionTitle extends StatelessWidget {
             action!,
             style: const TextStyle(
               fontSize: 12,
-              color: Colors.grey,
+              color: AppColors.secondaryText,
             ),
           ),
       ],

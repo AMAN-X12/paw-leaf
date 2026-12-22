@@ -45,7 +45,7 @@ class SpeciesCareScreen extends StatelessWidget {
                     child: Icon(
                       isPlant ? Icons.eco : Icons.pets,
                       size: 65,
-                      color: Colors.grey,
+                      color: AppColors.secondaryText,
                     ),
                   ),
                 ),
