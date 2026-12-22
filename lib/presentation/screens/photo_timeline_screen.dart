@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../providers/providers.dart';
+import '../widgets/pick_photo.dart';
 import '../../domain/entities.dart';
 import '../widgets/section_title.dart';
 
@@ -22,24 +22,16 @@ class _PhotoTimelineScreenState extends ConsumerState<PhotoTimelineScreen> {
   // Up to two photo ids picked for the "Then vs now" comparison.
   final List<String> _selected = [];
 
-  // Hardware feature 1: camera (image_picker). On Edge it opens a file chooser.
+  // Hardware feature 1: camera or gallery (image_picker).
   // The picture is saved in the Drift database, so it is still here after a restart.
   Future<void> _takePhoto() async {
     try {
-      final file = await ImagePicker().pickImage(
-        source: ImageSource.camera,
-        maxWidth: 1280, // smaller picture = smaller database
-        imageQuality: 70,
-      );
-      if (file == null) {
-        _say('You cancelled');
-        return;
-      }
-      final data = await file.readAsBytes(); // works on phone and web
+      final data = await pickPhoto(context);
+      if (data == null || !mounted) return;
       await ref.read(savePhotoProvider)(widget.itemId, data);
       _say('Photo saved');
     } catch (e) {
-      _say('Camera not available: $e');
+      _say('Could not add the photo: $e');
     }
   }
 
@@ -172,7 +164,7 @@ class _PhotoTimelineScreenState extends ConsumerState<PhotoTimelineScreen> {
               padding: EdgeInsets.only(top: 40),
               child: Center(
                 child: Text(
-                  'No photos yet. Tap the camera button.',
+                  'No photos yet. Tap the camera button to add one.',
                   style: TextStyle(color: AppColors.secondaryText),
                 ),
               ),

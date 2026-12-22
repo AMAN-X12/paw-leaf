@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../providers/providers.dart';
+import '../widgets/item_photo.dart';
 import '../../data/sample_data.dart';
 
 class ItemDetailScreen extends ConsumerWidget {
@@ -124,11 +125,14 @@ class ItemDetailScreen extends ConsumerWidget {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: AppColors.border),
             ),
-            child: Center(
-              child: Icon(
-                isPet ? Icons.pets : Icons.eco,
-                size: 65,
-                color: Colors.grey,
+            child: ItemPhoto(
+              itemId: currentItem.id,
+              fallback: Center(
+                child: Icon(
+                  isPet ? Icons.pets : Icons.eco,
+                  size: 65,
+                  color: Colors.grey,
+                ),
               ),
             ),
           ),
@@ -236,9 +240,13 @@ class ItemDetailScreen extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: AppColors.border),
                   ),
-                  child: const Icon(
-                    Icons.image_outlined,
-                    color: Colors.grey,
+                  child: ItemPhoto(
+                    itemId: currentItem.id,
+                    index: index,
+                    fallback: const Icon(
+                      Icons.image_outlined,
+                      color: Colors.grey,
+                    ),
                   ),
                 ),
               ),

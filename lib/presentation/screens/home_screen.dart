@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../providers/providers.dart';
+import '../widgets/item_photo.dart';
 import '../../data/sample_data.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/section_title.dart';
@@ -239,10 +240,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 color: AppColors.surface,
                                 borderRadius: BorderRadius.circular(8),
                               ),
-                              child: Icon(
-                                item.type == IconType.pet ? Icons.pets : Icons.eco,
-                                size: 45,
-                                color: AppColors.secondaryText,
+                              child: ItemPhoto(
+                                itemId: item.id,
+                                fallback: Icon(
+                                  item.type == IconType.pet ? Icons.pets : Icons.eco,
+                                  size: 45,
+                                  color: AppColors.secondaryText,
+                                ),
                               ),
                             ),
                           ),

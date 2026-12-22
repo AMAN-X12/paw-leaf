@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart' show TimeOfDay;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -92,9 +93,18 @@ final defaultReminderTimeProvider =
 
 // Settings: is the Care log locked with the fingerprint?
 class CareLogLockNotifier extends Notifier<bool> {
+  CareLogLockNotifier([this._saved = false]);
+  final bool _saved;
+  static const key = 'careLogLock';
+
   @override
-  bool build() => false;
-  void set(bool locked) => state = locked;
+  bool build() => _saved;
+
+  Future<void> set(bool locked) async {
+    state = locked;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(key, locked);
+  }
 }
 
 final careLogLockProvider =
